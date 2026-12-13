@@ -1,0 +1,15 @@
+# Plano de despliegue para Render (render.com). Crea un servicio web Node.
+# La base de datos es externa (Supabase): pega su cadena en DATABASE_URL al crear el servicio.
+services:
+  - type: web
+    name: cinco-mareas
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false

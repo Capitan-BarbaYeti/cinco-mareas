@@ -1,0 +1,102 @@
+// API REST (JSON) para cuentas y metajuego. Todas las rutas, salvo
+// registro e inicio de sesión, exigen el token de sesión.
+import express from 'express';
+import { userFromToken, destroySession, rateLimit } from './auth.js';
+import { HttpError } from './errors.js';
+import * as accounts from './services/accounts.js';
+import * as coll from './services/collection.js';
+import * as shop from './services/shop.js';
+import * as seasons from './services/seasons.js';
+import * as friends from './services/friends.js';
+
+export function createApi(db, lobby) {
+  const r = express.Router();
+  r.use(express.json({ limit: '50kb' }));
+
+  const wrap = fn => async (req, res) => {
+    try { res.json(await fn(req, res) ?? { ok: true }); }
+    catch (e) {
+      if (e instanceof HttpError) return res.status(e.status).json({ ok: false, error: e.message });
+      console.error('[api]', req.method, req.path, e);
+      res.status(500).json({ ok: false, error: 'Error del servidor. Inténtalo de nuevo.' });
+    }
+  };
+  const auth = async (req, res, next) => {
+    try {
+      const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      const user = await userFromToken(db, token);
+      if (!user) return res.status(401).json({ ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar.' });
+      req.user = user; req.token = token;
+      next();
+    } catch (e) { next(e); }
+  };
+  const limit = (req) => {
+    if (!rateLimit(`${req.ip}:${req.path}`, Number(process.env.AUTH_RATE_LIMIT || 12))) throw new HttpError(429, 'Demasiados intentos. Espera un minuto.');
+  };
+
+  r.get('/health', wrap(async () => { await db.query('SELECT 1'); return { ok: true, online: lobby.onlineCount() }; }));
+
+  r.post('/register', wrap(async req => { limit(req); return { ok: true, ...(await accounts.register(db, req.body.username, req.body.password)) }; }));
+  r.post('/login', wrap(async req => { limit(req); return { ok: true, ...(await accounts.login(db, req.body.username, req.body.password)) }; }));
+  r.post('/logout', auth, wrap(async req => { await destroySession(db, req.token); }));
+
+  // Resumen para el menú de inicio: perfil, temporada, eventos, notificaciones.
+  r.get('/me', auth, wrap(async req => {
+    const uid = req.user.id;
+    const profile = await accounts.getProfile(db, uid);
+    const ov = await seasons.seasonOverview(db, uid);
+    const fr = await friends.listFriends(db, uid, lobby.isOnline);
+    const inv = await lobby.listInvites(uid);
+    const notifications = [];
+    if (fr.incoming.length) notifications.push({ kind: 'friend', text: `Tienes ${fr.incoming.length} solicitud(es) de amistad.`, go: 'amigos' });
+    if (inv.invites.length) notifications.push({ kind: 'invite', text: `Tienes ${inv.invites.length} invitación(es) a partida.`, go: 'amigos' });
+    const pendingTiers = ov.tiers.filter(t => t.available);
+    if (pendingTiers.length) notifications.push({ kind: 'reward', text: `Tienes ${pendingTiers.length} recompensa(s) de temporada por recoger.`, go: 'temporada' });
+    const decks = await coll.listDecks(db, uid);
+    const active = decks.find(d => d.active);
+    if (!active || !active.valid) notifications.push({ kind: 'deck', text: 'Tu mazo activo no es válido: revísalo en la colección.', go: 'coleccion' });
+    return {
+      ok: true, profile, season: ov.season, events: ov.events, seasonMe: ov.me,
+      pendingRewards: pendingTiers, friends: fr.friends, notifications, online: lobby.onlineCount(), avatars: accounts.AVATARS,
+      inMatch: lobby.userMatch.get(uid) || null,
+    };
+  }));
+  r.put('/me', auth, wrap(async req => ({ ok: true, profile: await accounts.updateProfile(db, req.user.id, req.body || {}) })));
+
+  // Colección y mazos
+  r.get('/collection', auth, wrap(async req => ({ ok: true, collection: await coll.getCollection(db, req.user.id) })));
+  r.get('/decks', auth, wrap(async req => ({ ok: true, decks: await coll.listDecks(db, req.user.id) })));
+  r.post('/decks', auth, wrap(async req => ({ ok: true, id: await coll.createDeck(db, req.user.id, req.body || {}) })));
+  r.put('/decks/:id', auth, wrap(async req => { await coll.updateDeck(db, req.user.id, Number(req.params.id), req.body || {}); }));
+  r.delete('/decks/:id', auth, wrap(async req => { await coll.deleteDeck(db, req.user.id, Number(req.params.id)); }));
+  r.post('/decks/:id/activate', auth, wrap(async req => { await coll.activateDeck(db, req.user.id, Number(req.params.id)); }));
+
+  // Tienda
+  r.get('/shop', auth, wrap(async req => ({ ok: true, shop: shop.shopCatalog(await accounts.getOwnedItems(db, req.user.id)) })));
+  r.post('/shop/buy', auth, wrap(async req => ({ ok: true, ...(await shop.buy(db, req.user.id, req.body?.kind, req.body?.itemId)) })));
+
+  // Temporada y clasificación
+  r.get('/season', auth, wrap(async req => ({ ok: true, ...(await seasons.seasonOverview(db, req.user.id)) })));
+  r.post('/season/claim', auth, wrap(async req => ({ ok: true, ...(await seasons.claimTier(db, req.user.id, req.body?.tier)) })));
+  r.get('/matches', auth, wrap(async req => ({ ok: true, matches: await seasons.matchHistory(db, req.user.id) })));
+
+  // Amigos
+  r.get('/friends', auth, wrap(async req => ({ ok: true, ...(await friends.listFriends(db, req.user.id, lobby.isOnline)) })));
+  r.post('/friends/request', auth, wrap(async req => {
+    const out = await friends.sendRequest(db, req.user.id, req.body?.username);
+    lobby.send(out.targetId, 'friends:changed', {});
+    return { ok: true, accepted: out.accepted };
+  }));
+  r.post('/friends/respond', auth, wrap(async req => {
+    const from = Number(req.body?.userId);
+    await friends.respond(db, req.user.id, from, !!req.body?.accept);
+    lobby.send(from, 'friends:changed', {});
+  }));
+  r.delete('/friends/:id', auth, wrap(async req => {
+    await friends.removeFriend(db, req.user.id, Number(req.params.id));
+    lobby.send(Number(req.params.id), 'friends:changed', {});
+  }));
+
+  r.use((req, res) => res.status(404).json({ ok: false, error: 'Ruta no encontrada.' }));
+  return r;
+}

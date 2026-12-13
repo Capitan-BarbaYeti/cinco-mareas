@@ -1,0 +1,355 @@
+// ============================================================
+// TIEMPO REAL: presencia, emparejamiento público, salas privadas,
+// invitaciones y partidas. Todo validado aquí, en el servidor.
+// ============================================================
+import { randomInt } from 'node:crypto';
+import { GAME_CONFIG } from '../../shared/config.js';
+import { Match } from './match.js';
+import { userFromToken } from '../auth.js';
+import { getPlayableDeck } from '../services/collection.js';
+import { currentSeason, recordMatchEnd } from '../services/seasons.js';
+import { friendIds, areFriends } from '../services/friends.js';
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
+const ROOM_GRACE_MS = 15_000;
+
+export class Lobby {
+  constructor(io, db, cfg = GAME_CONFIG) {
+    this.io = io; this.db = db; this.cfg = cfg;
+    this.sockets = new Map();   // userId -> Set(socket)
+    this.names = new Map();     // userId -> username
+    this.matches = new Map();   // matchId -> Match
+    this.userMatch = new Map(); // userId -> matchId
+    this.queue = [];            // [{ userId, since }]
+    this.rooms = new Map();     // code -> room
+    this.userRoom = new Map();  // userId -> code
+    this.roomLeaveTimers = new Map();
+    io.use(async (socket, next) => {
+      try {
+        const user = await userFromToken(db, socket.handshake.auth?.token);
+        if (!user) return next(new Error('unauthorized'));
+        socket.data.user = user;
+        next();
+      } catch (e) { next(new Error('server_error')); }
+    });
+    io.on('connection', s => this.onConnection(s));
+  }
+
+  shutdown() {
+    for (const m of this.matches.values()) { m.clearTimers(); for (const p of m.players) clearTimeout(p.dcTimer); }
+    for (const t of this.roomLeaveTimers.values()) clearTimeout(t);
+    clearTimeout(this._countT);
+  }
+
+  // ---------- utilidades ----------
+  send(userId, event, payload) { this.io.to(`u:${userId}`).emit(event, payload); }
+  isOnline = (userId) => (this.sockets.get(userId)?.size || 0) > 0;
+  onlineCount() { let n = 0; for (const s of this.sockets.values()) if (s.size) n++; return n; }
+  broadcastCount() {
+    clearTimeout(this._countT);
+    this._countT = setTimeout(() => this.io.emit('presence:count', { online: this.onlineCount() }), 300);
+  }
+  async notifyFriends(userId) {
+    try { for (const f of await friendIds(this.db, userId)) this.send(f, 'friends:changed', {}); } catch {}
+  }
+
+  // ---------- conexión ----------
+  onConnection(socket) {
+    const { id: userId, username } = socket.data.user;
+    socket.join(`u:${userId}`);
+    this.names.set(userId, username);
+    if (!this.sockets.has(userId)) this.sockets.set(userId, new Set());
+    const set = this.sockets.get(userId);
+    const first = set.size === 0;
+    set.add(socket);
+    if (first) { this.notifyFriends(userId); this.broadcastCount(); }
+    socket.emit('presence:count', { online: this.onlineCount() });
+    this.db.query('UPDATE users SET last_seen_at = now() WHERE id = $1', [userId]).catch(() => {});
+
+    // Reanudar lo que estuviera en curso.
+    const t = this.roomLeaveTimers.get(userId);
+    if (t) { clearTimeout(t); this.roomLeaveTimers.delete(userId); }
+    const code = this.userRoom.get(userId);
+    if (code) this.emitRoom(code);
+    const mid = this.userMatch.get(userId);
+    if (mid && this.matches.get(mid)) {
+      const m = this.matches.get(mid);
+      m.reconnected(userId);
+      socket.emit('match:found', { matchId: mid });
+      socket.emit('match:state', m.viewFor(userId));
+    }
+    const q = this.queue.find(x => x.userId === userId);
+    socket.emit('queue:status', q ? { searching: true, since: q.since } : { searching: false });
+
+    const on = (ev, fn) => socket.on(ev, async (data, ack) => {
+      const reply = typeof ack === 'function' ? ack : () => {};
+      try { reply(await fn(data || {})); }
+      catch (e) { console.error(`[lobby] ${ev}`, e); reply({ ok: false, error: 'Error del servidor. Inténtalo de nuevo.' }); }
+    });
+
+    on('queue:join', () => this.joinQueue(userId));
+    on('queue:leave', () => this.leaveQueue(userId));
+    on('room:create', () => this.createRoom(userId));
+    on('room:join', d => this.joinRoom(userId, d.code));
+    on('room:leave', () => this.leaveRoom(userId));
+    on('room:ready', d => this.setReady(userId, !!d.ready));
+    on('room:start', () => this.startRoom(userId));
+    on('invite:send', d => this.sendInvite(userId, Number(d.userId)));
+    on('invite:respond', d => this.respondInvite(userId, Number(d.id), !!d.accept));
+    on('invite:list', () => this.listInvites(userId));
+    on('match:confirm', d => {
+      const m = this.matchOf(userId, d.matchId);
+      if (!m) return { ok: false, error: 'Partida no encontrada.' };
+      return m.confirm(userId, d.placements);
+    });
+    on('match:surrender', d => {
+      const m = this.matchOf(userId, d.matchId);
+      if (!m) return { ok: false, error: 'Partida no encontrada.' };
+      m.surrender(userId);
+      return { ok: true };
+    });
+    on('match:state', d => {
+      const m = this.matchOf(userId, d.matchId);
+      if (!m) return { ok: false, error: 'No estás en ninguna partida activa.' };
+      return { ok: true, state: m.viewFor(userId) };
+    });
+
+    socket.on('disconnect', () => {
+      set.delete(socket);
+      if (set.size > 0) return;
+      this.notifyFriends(userId);
+      this.broadcastCount();
+      this.leaveQueue(userId);
+      const m = this.matches.get(this.userMatch.get(userId));
+      if (m) m.disconnected(userId);
+      if (this.userRoom.has(userId)) {
+        this.roomLeaveTimers.set(userId, setTimeout(() => {
+          this.roomLeaveTimers.delete(userId);
+          if (!this.isOnline(userId)) this.leaveRoom(userId);
+        }, ROOM_GRACE_MS));
+      }
+    });
+  }
+
+  matchOf(userId, matchId) {
+    const mid = this.userMatch.get(userId);
+    if (!mid || (matchId && matchId !== mid)) return null;
+    return this.matches.get(mid) || null;
+  }
+
+  busyReason(userId) {
+    if (this.userMatch.has(userId)) return 'Ya estás en una partida.';
+    return null;
+  }
+
+  // ---------- emparejamiento público ----------
+  async joinQueue(userId) {
+    const busy = this.busyReason(userId);
+    if (busy) return { ok: false, error: busy };
+    if (this.userRoom.has(userId)) return { ok: false, error: 'Sal de la sala privada para buscar partida pública.' };
+    const deck = await getPlayableDeck(this.db, userId);
+    if (!deck.ok) return { ok: false, error: deck.error };
+    if (!this.queue.some(q => q.userId === userId)) this.queue.push({ userId, since: Date.now() });
+    this.send(userId, 'queue:status', { searching: true, since: this.queue.find(q => q.userId === userId).since });
+    this.tryMatchmake();
+    return { ok: true };
+  }
+  leaveQueue(userId) {
+    const before = this.queue.length;
+    this.queue = this.queue.filter(q => q.userId !== userId);
+    if (before !== this.queue.length) this.send(userId, 'queue:status', { searching: false });
+    return { ok: true };
+  }
+  async tryMatchmake() {
+    if (this._mmBusy) return;
+    this._mmBusy = true;
+    try {
+      while (this.queue.length >= 2) {
+        const [a, b] = this.queue.splice(0, 2);
+        const r = await this.createMatch([a.userId, b.userId], 'public');
+        if (!r.ok) {
+          // Devuelve a la cola a quien no tuvo el problema.
+          for (const q of [a, b]) {
+            if (r.badUser === q.userId) this.send(q.userId, 'queue:status', { searching: false, error: r.error });
+            else if (this.isOnline(q.userId)) this.queue.unshift(q);
+          }
+        }
+      }
+    } finally { this._mmBusy = false; }
+  }
+
+  // ---------- salas privadas ----------
+  newCode() {
+    for (;;) {
+      let c = '';
+      for (let i = 0; i < 6; i++) c += CODE_ALPHABET[randomInt(0, CODE_ALPHABET.length)];
+      if (!this.rooms.has(c)) return c;
+    }
+  }
+  roomView(room) {
+    return {
+      code: room.code, hostId: room.hostId,
+      members: room.members.map(m => ({ userId: m.userId, username: this.names.get(m.userId), ready: m.ready, online: this.isOnline(m.userId) })),
+    };
+  }
+  emitRoom(code) {
+    const room = this.rooms.get(code);
+    if (!room) return;
+    const v = this.roomView(room);
+    for (const m of room.members) this.send(m.userId, 'room:state', v);
+  }
+  createRoom(userId) {
+    const busy = this.busyReason(userId);
+    if (busy) return { ok: false, error: busy };
+    this.leaveQueue(userId);
+    if (this.userRoom.has(userId)) this.leaveRoom(userId);
+    const code = this.newCode();
+    this.rooms.set(code, { code, hostId: userId, members: [{ userId, ready: false }], createdAt: Date.now() });
+    this.userRoom.set(userId, code);
+    this.emitRoom(code);
+    return { ok: true, code };
+  }
+  joinRoom(userId, rawCode) {
+    const busy = this.busyReason(userId);
+    if (busy) return { ok: false, error: busy };
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) return { ok: false, error: 'El código debe tener 6 caracteres.' };
+    const room = this.rooms.get(code);
+    if (!room) return { ok: false, error: 'No existe ninguna sala con ese código.' };
+    if (room.members.some(m => m.userId === userId)) { this.emitRoom(code); return { ok: true, code }; }
+    if (room.members.length >= 2) return { ok: false, error: 'La sala está llena.' };
+    this.leaveQueue(userId);
+    if (this.userRoom.has(userId)) this.leaveRoom(userId);
+    room.members.push({ userId, ready: false });
+    room.members.forEach(m => { m.ready = false; });
+    this.userRoom.set(userId, code);
+    this.emitRoom(code);
+    return { ok: true, code };
+  }
+  leaveRoom(userId) {
+    const code = this.userRoom.get(userId);
+    this.userRoom.delete(userId);
+    const room = code && this.rooms.get(code);
+    if (!room) return { ok: true };
+    room.members = room.members.filter(m => m.userId !== userId);
+    this.send(userId, 'room:state', null);
+    if (room.members.length === 0) { this.rooms.delete(code); return { ok: true }; }
+    if (room.hostId === userId) room.hostId = room.members[0].userId; // el otro pasa a anfitrión
+    room.members.forEach(m => { m.ready = false; });
+    this.emitRoom(code);
+    return { ok: true };
+  }
+  async setReady(userId, ready) {
+    const room = this.rooms.get(this.userRoom.get(userId));
+    if (!room) return { ok: false, error: 'No estás en ninguna sala.' };
+    if (ready) {
+      const deck = await getPlayableDeck(this.db, userId);
+      if (!deck.ok) return { ok: false, error: deck.error };
+    }
+    const m = room.members.find(x => x.userId === userId);
+    m.ready = ready;
+    this.emitRoom(room.code);
+    return { ok: true };
+  }
+  async startRoom(userId) {
+    const room = this.rooms.get(this.userRoom.get(userId));
+    if (!room) return { ok: false, error: 'No estás en ninguna sala.' };
+    if (room.hostId !== userId) return { ok: false, error: 'Solo el anfitrión puede empezar.' };
+    if (room.members.length !== 2) return { ok: false, error: 'Hacen falta dos jugadores.' };
+    if (!room.members.every(m => m.ready)) return { ok: false, error: 'Los dos jugadores deben estar listos.' };
+    if (!room.members.every(m => this.isOnline(m.userId))) return { ok: false, error: 'Tu rival está desconectado.' };
+    if (room.starting) return { ok: false, error: 'La partida ya está empezando.' };
+    room.starting = true;
+    const r = await this.createMatch(room.members.map(m => m.userId), 'private');
+    room.starting = false;
+    if (!r.ok) return r;
+    for (const m of room.members) { this.userRoom.delete(m.userId); this.send(m.userId, 'room:state', null); }
+    this.rooms.delete(room.code);
+    return { ok: true };
+  }
+
+  // ---------- invitaciones ----------
+  async sendInvite(userId, toId) {
+    if (!Number.isInteger(toId)) return { ok: false, error: 'Jugador no válido.' };
+    if (!(await areFriends(this.db, userId, toId))) return { ok: false, error: 'Solo puedes invitar a tus amigos.' };
+    if (!this.isOnline(toId)) return { ok: false, error: 'Tu amigo no está conectado.' };
+    let code = this.userRoom.get(userId);
+    if (!code) { const r = this.createRoom(userId); if (!r.ok) return r; code = r.code; }
+    const room = this.rooms.get(code);
+    if (room.members.length >= 2) return { ok: false, error: 'Tu sala ya está llena.' };
+    const inv = await this.db.one(
+      `INSERT INTO invites (from_user, to_user, room_code, expires_at)
+       VALUES ($1, $2, $3, now() + ($4 || ' seconds')::interval) RETURNING id, expires_at`,
+      [userId, toId, code, String(this.cfg.timers.inviteSeconds)]);
+    this.send(toId, 'invite:new', { id: inv.id, from: this.names.get(userId), fromId: userId, code, expiresAt: inv.expires_at });
+    return { ok: true, code };
+  }
+  async listInvites(userId) {
+    await this.db.query(`UPDATE invites SET status = 'expired' WHERE status = 'pending' AND expires_at <= now()`);
+    const rows = await this.db.many(
+      `SELECT i.id, i.room_code AS code, i.expires_at, u.username AS "from", u.id AS "fromId"
+         FROM invites i JOIN users u ON u.id = i.from_user
+        WHERE i.to_user = $1 AND i.status = 'pending' AND i.expires_at > now() ORDER BY i.id DESC`, [userId]);
+    return { ok: true, invites: rows.map(r => ({ ...r, expiresAt: r.expires_at })) };
+  }
+  async respondInvite(userId, id, accept) {
+    const inv = await this.db.one('SELECT * FROM invites WHERE id = $1 AND to_user = $2', [id, userId]);
+    if (!inv) return { ok: false, error: 'Invitación no encontrada.' };
+    if (inv.status !== 'pending') return { ok: false, error: 'Esa invitación ya no está disponible.' };
+    if (new Date(inv.expires_at) <= new Date()) {
+      await this.db.query(`UPDATE invites SET status = 'expired' WHERE id = $1`, [id]);
+      return { ok: false, error: 'La invitación ha caducado.' };
+    }
+    if (!accept) {
+      await this.db.query(`UPDATE invites SET status = 'declined' WHERE id = $1`, [id]);
+      this.send(inv.from_user, 'notice', { text: `${this.names.get(userId) || 'Tu amigo'} ha rechazado tu invitación.` });
+      return { ok: true };
+    }
+    const room = this.rooms.get(inv.room_code);
+    if (!room || !room.members.some(m => m.userId === inv.from_user)) {
+      await this.db.query(`UPDATE invites SET status = 'expired' WHERE id = $1`, [id]);
+      return { ok: false, error: 'La sala ya no existe.' };
+    }
+    const r = this.joinRoom(userId, inv.room_code);
+    if (r.ok) await this.db.query(`UPDATE invites SET status = 'accepted' WHERE id = $1`, [id]);
+    return r;
+  }
+
+  // ---------- partidas ----------
+  async createMatch(userIds, mode) {
+    for (const u of userIds) if (this.userMatch.has(u)) return { ok: false, badUser: u, error: 'Ya estás en una partida.' };
+    const decks = [];
+    for (const u of userIds) {
+      const d = await getPlayableDeck(this.db, u);
+      if (!d.ok) { this.send(u, 'notice', { text: d.error }); return { ok: false, badUser: u, error: d.error }; }
+      decks.push(d);
+    }
+    const season = await currentSeason(this.db);
+    const match = new Match({
+      mode, cfg: this.cfg,
+      players: userIds.map((u, i) => ({ userId: u, username: decks[i].username, avatar: decks[i].avatar,
+        heroId: decks[i].heroId, cardBack: decks[i].cardBack, deck: decks[i].cards })),
+      hooks: {
+        send: (u, ev, p) => this.send(u, ev, p),
+        onEnd: (m) => recordMatchEnd(this.db, m),
+        onClosed: (m) => {
+          for (const u of m.userIds) if (this.userMatch.get(u) === m.id) this.userMatch.delete(u);
+          setTimeout(() => this.matches.delete(m.id), 60_000).unref();
+        },
+      },
+    });
+    await this.db.query(
+      `INSERT INTO matches (id, season_id, mode, p0, p1, hero0, hero1) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [match.id, season.id, mode, userIds[0], userIds[1], decks[0].heroId, decks[1].heroId]);
+    this.matches.set(match.id, match);
+    for (const u of userIds) {
+      this.userMatch.set(u, match.id);
+      this.queue = this.queue.filter(q => q.userId !== u);
+      this.send(u, 'queue:status', { searching: false });
+      this.send(u, 'match:found', { matchId: match.id });
+    }
+    match.start();
+    for (const u of userIds) if (!this.isOnline(u)) match.disconnected(u);
+    return { ok: true, matchId: match.id };
+  }
+}

@@ -1,0 +1,123 @@
+// Arranque de la aplicación de una sola página (los menús cambian sin recargar).
+import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs } from './core.js';
+import { HEROES, HERO_BY_ID, COSMETICS } from '/shared/cards.js';
+import { artSvg } from './art.js';
+import { renderAuth } from './views/auth.js';
+import { renderHome } from './views/home.js';
+import { renderPlay } from './views/play.js';
+import { renderCollection } from './views/collection.js';
+import { renderShop } from './views/shop.js';
+import { renderSeason } from './views/season.js';
+import { renderFriends } from './views/friends.js';
+import { renderMatch } from './views/match.js';
+
+const app = document.getElementById('app');
+const ROUTES = {
+  inicio: { label: 'Inicio', icon: 'ship', render: renderHome },
+  jugar: { label: 'Jugar', icon: 'skull', render: renderPlay },
+  coleccion: { label: 'Colección', icon: 'chest', render: renderCollection },
+  tienda: { label: 'Tienda', icon: 'anchor', render: renderShop },
+  temporada: { label: 'Temporada', icon: 'compass', render: renderSeason },
+  amigos: { label: 'Amigos', icon: 'parrot', render: renderFriends },
+};
+
+let cleanup = null;
+let shell = null;
+
+function buildShell() {
+  const coins = h('span.coins', '—');
+  const online = h('span.online', '');
+  const conn = h('span.conn.off', { title: 'Conexión en tiempo real' });
+  const avatarBox = h('span');
+  const nameBox = h('span.pname');
+  const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
+    Object.entries(ROUTES).map(([k, r]) => h('a.navlink', { href: '#/' + k, 'data-route': k },
+      h('span.navicon', { html: artSvg(r.icon, 'comun', { bg: false }) }), h('span', r.label))));
+  const top = h('header.topbar',
+    h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artSvg('anchor', 'comun', { bg: false }) }), h('span', 'Cinco Mareas')),
+    nav,
+    h('div.topinfo', conn, online,
+      h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
+      h('button.profile-btn', { onclick: openProfile, 'aria-label': 'Perfil' }, avatarBox, nameBox)));
+  const main = h('main.view', { id: 'view', tabindex: '-1' });
+  clear(app).append(top, main);
+  const upd = () => {
+    if (!store.me) return;
+    coins.textContent = store.me.profile.coins;
+    clear(avatarBox).append(avatarEl(store.me.profile.avatar, 32));
+    nameBox.textContent = store.me.profile.username;
+  };
+  const updOnline = () => { online.textContent = store.online != null ? `${store.online} en línea` : ''; };
+  on('me', upd); on('online', updOnline);
+  on('conn', ok => { conn.classList.toggle('off', !ok); conn.title = ok ? 'Conectado en tiempo real' : 'Sin conexión en tiempo real (reintentando…)'; });
+  upd(); updOnline();
+  return { main, nav };
+}
+
+async function openProfile() {
+  const p = store.me.profile;
+  const owned = new Set(p.owned);
+  let sel = { avatar: p.avatar, heroId: p.heroId, cardBack: p.cardBack };
+  const pick = (list, key, render) => h('div.pick-row', list.map(item => {
+    const b = h('button.pick' + (sel[key] === item.value ? '.on' : '') + (item.locked ? '.locked' : ''),
+      { disabled: item.locked, title: item.title, onclick: () => { sel[key] = item.value; b.parentElement.querySelectorAll('.pick').forEach(x => x.classList.remove('on')); b.classList.add('on'); } },
+      render(item));
+    return b;
+  }));
+  const animToggle = h('input', { type: 'checkbox', checked: prefs.anim, onchange: e => { prefs.anim = e.target.checked; } });
+  const body = h('div.profile',
+    h('h3', 'Avatar'), pick(store.me.avatars.map(a => ({ value: a })), 'avatar', a => avatarEl(a.value, 44)),
+    h('h3', 'Héroe'), pick(HEROES.map(x => ({ value: x.id, locked: !owned.has(x.id), title: owned.has(x.id) ? x.name : `${x.name} (en la tienda)` })), 'heroId',
+      x => h('div.pick-hero', { html: artSvg(HERO_BY_ID[x.value].art, 'comun', { bg: false }) })),
+    h('h3', 'Dorso de carta'), pick(COSMETICS.map(x => ({ value: x.id, locked: !owned.has(x.id), title: x.name })), 'cardBack',
+      x => h('div.cardback.back-' + COSMETICS.find(c => c.id === x.value).style)),
+    h('label.check', animToggle, ' Animaciones de combate'),
+    h('p.muted', `Pirata desde ${new Date(p.createdAt).toLocaleDateString('es-ES')}`));
+  const r = await modal(`Perfil de ${p.username}`, body, [{ label: 'Cerrar sesión', value: 'logout', danger: true }, { label: 'Cancelar', value: null }, { label: 'Guardar', value: 'save', primary: true }]);
+  if (r === 'save') {
+    try { await api('/me', { method: 'PUT', body: sel }); await refreshMe(); toast('Perfil guardado.'); } catch (e) { toast(e.message, 'error'); }
+  } else if (r === 'logout') {
+    try { await api('/logout', { method: 'POST' }); } catch {}
+    setToken(null); location.hash = '#/entrar'; location.reload();
+  }
+}
+
+async function route() {
+  const name = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'inicio';
+  if (!store.token) { if (cleanup) cleanup(); cleanup = null; shell = null; return renderAuth(app, onLoggedIn); }
+  if (!shell) shell = buildShell();
+  if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
+  const main = clear(shell.main);
+  document.body.classList.toggle('in-match', name === 'partida');
+  shell.nav.querySelectorAll('.navlink').forEach(a => a.classList.toggle('active', a.dataset.route === name));
+  if (name === 'partida') { cleanup = renderMatch(main); return; }
+  const r = ROUTES[name] || ROUTES.inicio;
+  document.title = `${r.label} · Cinco Mareas`;
+  try { cleanup = await r.render(main) || null; }
+  catch (e) { main.append(h('div.panel.error-box', h('h2', 'No se pudo cargar esta sección'), h('p', e.message), h('button.btn', { onclick: route }, 'Reintentar'))); }
+  main.focus({ preventScroll: true });
+}
+
+async function onLoggedIn() {
+  shell = null;
+  await start();
+}
+
+async function start() {
+  if (store.token) {
+    try {
+      await refreshMe();
+      connectSocket();
+      if (store.me.inMatch) { store.matchId = store.me.inMatch; location.hash = '#/partida'; }
+    } catch (e) {
+      if (!store.token) return route();
+      clear(app).append(h('div.center-screen', h('div.panel', h('h2', 'Sin conexión'), h('p', e.message),
+        h('button.btn.gold', { onclick: e2 => busy(e2.target, start) }, 'Reintentar'))));
+      return;
+    }
+  }
+  route();
+}
+
+window.addEventListener('hashchange', route);
+start();

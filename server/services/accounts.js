@@ -1,0 +1,80 @@
+import { GAME_CONFIG } from '../../shared/config.js';
+import { STARTER_COLLECTION, STARTER_DECK, HEROES, COSMETICS, HERO_BY_ID, COSMETIC_BY_ID } from '../../shared/cards.js';
+import { USERNAME_RE, hashPassword, verifyPassword, createSession } from '../auth.js';
+import { HttpError } from '../errors.js';
+
+export const AVATARS = ['skull', 'anchor', 'parrot', 'compass', 'kraken', 'ship', 'chest', 'hook'];
+
+export async function register(db, username, password) {
+  if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
+    throw new HttpError(400, 'El nombre debe tener entre 3 y 16 caracteres: letras, números o _.');
+  }
+  if (typeof password !== 'string' || password.length < 6 || password.length > 100) {
+    throw new HttpError(400, 'La contraseña debe tener al menos 6 caracteres.');
+  }
+  const { hash, salt } = await hashPassword(password);
+  const userId = await db.tx(async t => {
+    const exists = await t.one('SELECT 1 FROM users WHERE username_lc = $1', [username.toLowerCase()]);
+    if (exists) throw new HttpError(409, 'Ese nombre de pirata ya está cogido.');
+    const u = await t.one(
+      `INSERT INTO users (username, username_lc, pass_hash, pass_salt, coins)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [username, username.toLowerCase(), hash, salt, GAME_CONFIG.economy.startingCoins]);
+    for (const [cardId, qty] of Object.entries(STARTER_COLLECTION)) {
+      await t.query('INSERT INTO collection (user_id, card_id, qty) VALUES ($1, $2, $3)', [u.id, cardId, qty]);
+    }
+    for (const h of HEROES.filter(h => h.free)) await t.query('INSERT INTO owned_items VALUES ($1, $2)', [u.id, h.id]);
+    for (const c of COSMETICS.filter(c => c.free)) await t.query('INSERT INTO owned_items VALUES ($1, $2)', [u.id, c.id]);
+    const d = await t.one(`INSERT INTO decks (user_id, name, cards) VALUES ($1, 'Mazo inicial', $2) RETURNING id`,
+      [u.id, JSON.stringify(STARTER_DECK)]);
+    await t.query('UPDATE users SET active_deck_id = $1 WHERE id = $2', [d.id, u.id]);
+    await t.query(`INSERT INTO ledger (user_id, amount, reason) VALUES ($1, $2, 'cuenta_nueva')`,
+      [u.id, GAME_CONFIG.economy.startingCoins]);
+    return u.id;
+  });
+  const token = await createSession(db, userId);
+  return { token, userId };
+}
+
+export async function login(db, username, password) {
+  if (typeof username !== 'string' || typeof password !== 'string') throw new HttpError(400, 'Datos incompletos.');
+  const u = await db.one('SELECT id, pass_hash, pass_salt FROM users WHERE username_lc = $1', [username.toLowerCase()]);
+  if (!u || !(await verifyPassword(password, u.pass_hash, u.pass_salt))) {
+    throw new HttpError(401, 'Nombre o contraseña incorrectos.');
+  }
+  const token = await createSession(db, u.id);
+  return { token, userId: u.id };
+}
+
+export async function getOwnedItems(db, userId) {
+  const rows = await db.many('SELECT item_id FROM owned_items WHERE user_id = $1', [userId]);
+  return rows.map(r => r.item_id);
+}
+
+export async function getProfile(db, userId) {
+  const u = await db.one(
+    `SELECT id, username, avatar, hero_id, card_back, coins, active_deck_id, created_at FROM users WHERE id = $1`, [userId]);
+  if (!u) throw new HttpError(404, 'Cuenta no encontrada.');
+  const owned = await getOwnedItems(db, userId);
+  return {
+    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back,
+    coins: u.coins, activeDeckId: u.active_deck_id, createdAt: u.created_at, owned,
+  };
+}
+
+export async function updateProfile(db, userId, { avatar, heroId, cardBack }) {
+  const owned = new Set(await getOwnedItems(db, userId));
+  if (avatar !== undefined) {
+    if (!AVATARS.includes(avatar)) throw new HttpError(400, 'Avatar no válido.');
+    await db.query('UPDATE users SET avatar = $1 WHERE id = $2', [avatar, userId]);
+  }
+  if (heroId !== undefined) {
+    if (!HERO_BY_ID[heroId] || !owned.has(heroId)) throw new HttpError(400, 'No tienes ese héroe.');
+    await db.query('UPDATE users SET hero_id = $1 WHERE id = $2', [heroId, userId]);
+  }
+  if (cardBack !== undefined) {
+    if (!COSMETIC_BY_ID[cardBack] || !owned.has(cardBack)) throw new HttpError(400, 'No tienes ese dorso.');
+    await db.query('UPDATE users SET card_back = $1 WHERE id = $2', [cardBack, userId]);
+  }
+  return getProfile(db, userId);
+}

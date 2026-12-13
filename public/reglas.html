@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reglas · Cinco Mareas</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+<style>.doc{max-width:900px;margin:0 auto;padding:1rem} .doc table{width:100%;border-collapse:collapse;font-size:.92rem} .doc th,.doc td{border-bottom:1px solid rgba(255,255,255,.12);padding:.4rem;text-align:left;vertical-align:top} .doc code{background:rgba(0,0,0,.35);padding:0 .3rem;border-radius:4px} .doc h1{font-family:var(--title);color:var(--gold);font-weight:400;font-size:2.4rem}</style>
+</head><body><main class="doc panel"><h1>Reglas de Cinco Mareas</h1>
+<p>Este documento separa <strong>las reglas que definiste tú</strong> (fijas) de <strong>las decisiones provisionales</strong> que he tomado para que el juego funcione. Todas las provisionales están centralizadas en <code>shared/config.js</code> (valores) y <code>shared/combat.js</code> (lógica), y se pueden cambiar sin rehacer el juego.</p>
+<h2>1. Reglas fijas (definidas en tu documento)</h2>
+<ul>
+<li>Dos jugadores; cada uno tiene un héroe con <strong>20 puntos de vida</strong> (configurable: <code>heroStartHp</code>).</li>
+<li>Tablero de <strong>exactamente 5 carriles</strong>, numerados del 1 al 5 de izquierda a derecha.</li>
+<li><strong>Preparación simultánea</strong>: los dos colocan cartas a la vez y ninguno ve las cartas nuevas del otro. Al confirmar, la formación queda bloqueada.</li>
+<li>El servidor no envía al rival ninguna información de la formación oculta hasta que ambos han confirmado. Entonces revela las dos a la vez.</li>
+<li><strong>Regla BFF</strong>: un carril admite un personaje; si al menos uno de los dos tiene BFF, admite dos. Nunca más de dos. Dos personajes sin BFF no pueden compartir carril. BFF no da ninguna otra ventaja.</li>
+<li>Con dos personajes en un carril, el jugador elige cuál va <strong>delante</strong> y cuál <strong>detrás</strong>.</li>
+<li>El combate se resuelve carril a carril, <strong>del 1 al 5</strong>, de forma automática y en el servidor.</li>
+<li>Gana quien deja a 0 la vida del héroe rival.</li>
+<li>Recompensas: victoria 100 %, empate 50 %, derrota 0 % de la recompensa base por victoria (100 doblones). Los multiplicadores de eventos se aplican encima.</li>
+</ul>
+<h2>2. Decisiones provisionales (pendientes de tu revisión)</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Tema</th>
+<th>Decisión provisional</th>
+<th>Dónde se cambia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td>Golpes dentro de un carril</td>
+<td>Primero golpean a la vez los dos personajes de <strong>delante</strong>; luego, a la vez, los de <strong>detrás</strong> que sigan vivos.</td>
+<td><code>combat.js</code></td>
+</tr>
+<tr>
+<td>P2</td>
+<td>¿El de detrás ataca?</td>
+<td>Sí. Golpea al primer enemigo vivo del carril. Mientras el de delante viva, el de detrás <strong>no puede ser golpeado</strong> (salvo con Arpón).</td>
+<td><code>config.combat.backRowAttacks</code></td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Daño simultáneo</td>
+<td>Los golpes de un mismo paso se calculan antes de aplicar ninguno, así que dos personajes pueden matarse mutuamente.</td>
+<td><code>config.combat.simultaneousStrikes</code></td>
+</tr>
+<tr>
+<td>P4</td>
+<td>Ataque al héroe</td>
+<td>Si en tu carril no queda ningún enemigo vivo cuando le toca a tu personaje, golpea al héroe rival.</td>
+<td><code>config.combat.unblockedHitsHero</code></td>
+</tr>
+<tr>
+<td>P5</td>
+<td>Avance</td>
+<td>Si cae el de delante, el de detrás pasa delante al final del carril.</td>
+<td><code>combat.js</code></td>
+</tr>
+<tr>
+<td>P6</td>
+<td>Daño sobrante</td>
+<td>Se pierde (excepto con la habilidad Arpón).</td>
+<td><code>combat.js</code></td>
+</tr>
+<tr>
+<td>P7</td>
+<td>Supervivientes</td>
+<td>Los personajes que sobreviven <strong>se quedan en su carril</strong> para la ronda siguiente, con la vida que les quede. <strong>No se pueden mover</strong>; solo puedes añadir cartas nuevas donde quepan.</td>
+<td><code>match.js</code> / <code>formation.js</code></td>
+</tr>
+<tr>
+<td>P8</td>
+<td>Energía</td>
+<td>2 en la ronda 1, +1 por ronda, máximo 6. La que no gastas se pierde.</td>
+<td><code>config.energy</code></td>
+</tr>
+<tr>
+<td>P9</td>
+<td>Mano y robo</td>
+<td>Empiezas con 4 cartas; robas 2 por ronda desde la ronda 2. Mano máxima 8 (lo que no cabe se descarta). Si el mazo se acaba, no robas más (sin penalización).</td>
+<td><code>config.hand</code></td>
+</tr>
+<tr>
+<td>P10</td>
+<td>Mazo</td>
+<td>Exactamente 15 cartas; máximo 2 copias por carta y 1 si es legendaria.</td>
+<td><code>config.deck</code></td>
+</tr>
+<tr>
+<td>P11</td>
+<td>Tiempo</td>
+<td>75 segundos por ronda. Si no confirmas a tiempo, se confirma tu formación <strong>sin cartas nuevas</strong>.</td>
+<td><code>config.timers.prepSeconds</code></td>
+</tr>
+<tr>
+<td>P12</td>
+<td>Empate</td>
+<td>Si los dos héroes llegan a 0 en la misma ronda → empate.</td>
+<td><code>combat.js → checkOutcome</code></td>
+</tr>
+<tr>
+<td>P13</td>
+<td>Límite de rondas</td>
+<td>20 rondas; después gana quien tenga más vida (igual → empate).</td>
+<td><code>config.maxRounds</code></td>
+</tr>
+<tr>
+<td>P14</td>
+<td>Desconexión</td>
+<td>Si un jugador se desconecta tiene 45 s para volver; si no, pierde por abandono. Rendirse = derrota inmediata.</td>
+<td><code>config.timers.disconnectGraceSeconds</code></td>
+</tr>
+<tr>
+<td>P15</td>
+<td>Clasificación</td>
+<td>Victoria 3 puntos, empate 1, derrota 0.</td>
+<td><code>config.rewards.rankPoints</code></td>
+</tr>
+<tr>
+<td>P16</td>
+<td>Momento de las habilidades</td>
+<td>Arenga y Curandero actúan al empezar su carril; Pólvora al morir; Crecimiento y Ron al final de la ronda.</td>
+<td><code>combat.js</code></td>
+</tr>
+</tbody>
+</table>
+<h3>Preguntas que cambian la estrategia (me gustaría que las decidieras tú)</h3>
+<ol>
+<li><strong>P2</strong>: ¿el personaje de detrás debe atacar, o solo proteger y dar apoyo? Si no ataca, compartir carril pasa a ser defensivo y BFF pierde fuerza ofensiva.</li>
+<li><strong>P7</strong>: ¿los supervivientes se quedan en el tablero o se retira todo al final de cada ronda? ¿Se pueden recolocar?</li>
+<li><strong>P4</strong>: ¿un personaje sin rival debe golpear siempre al héroe, o solo si <strong>todo</strong> el lado enemigo está vacío?</li>
+<li><strong>P8/P9</strong>: ¿te parece bien el ritmo de energía y cartas, o prefieres partidas más largas o más cortas?</li>
+</ol>
+<h2>3. Habilidades de la colección inicial</h2>
+<table>
+<thead>
+<tr>
+<th>Habilidad</th>
+<th>Efecto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coraza N</td>
+<td>Recibe N de daño menos por golpe.</td>
+</tr>
+<tr>
+<td>Arpón</td>
+<td>Si mata al de delante, el daño sobrante pasa al de detrás.</td>
+</tr>
+<tr>
+<td>Curandero N</td>
+<td>Antes del choque, cura N a su compañero de carril.</td>
+</tr>
+<tr>
+<td>Arenga N</td>
+<td>Su compañero de carril gana +N de ataque en ese combate.</td>
+</tr>
+<tr>
+<td>Pólvora N</td>
+<td>Al morir, N de daño al héroe enemigo.</td>
+</tr>
+<tr>
+<td>Crecimiento N</td>
+<td>Al final de cada ronda que sobrevive, +N de ataque.</td>
+</tr>
+<tr>
+<td>Saqueo N</td>
+<td>Al golpear al héroe enemigo, N de daño extra.</td>
+</tr>
+<tr>
+<td>Ron N</td>
+<td>Al final de cada ronda recupera N de vida (sin superar su máximo).</td>
+</tr>
+</tbody>
+</table><p><a class="btn" href="/">← Volver al juego</a></p></main></body></html>

@@ -1,0 +1,229 @@
+// Núcleo del cliente: API REST, socket en tiempo real, estado global y utilidades de interfaz.
+import { CARD_BY_ID, HERO_BY_ID, RARITY_LABEL, abilityText } from '/shared/cards.js';
+import { artSvg } from './art.js';
+
+// ---------- Estado global ----------
+export const store = {
+  token: null,
+  me: null,          // respuesta de /api/me
+  online: null,      // jugadores conectados (dato real del servidor)
+  queue: { searching: false },
+  room: null,
+  matchId: null,
+  invites: [],
+  listeners: new Map(),
+};
+export function on(ev, fn) {
+  if (!store.listeners.has(ev)) store.listeners.set(ev, new Set());
+  store.listeners.get(ev).add(fn);
+  return () => store.listeners.get(ev).delete(fn);
+}
+export function emitLocal(ev, data) { for (const fn of store.listeners.get(ev) || []) fn(data); }
+
+// El token es lo ÚNICO que se guarda en el navegador; todos los datos viven en el servidor.
+try { store.token = localStorage.getItem('cm_token'); } catch { store.token = null; }
+export function setToken(t) {
+  store.token = t;
+  try { t ? localStorage.setItem('cm_token', t) : localStorage.removeItem('cm_token'); } catch {}
+}
+
+// ---------- API REST ----------
+export async function api(path, { method = 'GET', body } = {}) {
+  let res;
+  try {
+    res = await fetch('/api' + path, {
+      method,
+      headers: { 'content-type': 'application/json', ...(store.token ? { authorization: 'Bearer ' + store.token } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('No hay conexión con el servidor. Revisa tu internet.');
+  }
+  let data;
+  try { data = await res.json(); } catch { data = { ok: false, error: 'Respuesta inesperada del servidor.' }; }
+  if (res.status === 401 && store.token && path !== '/login') { setToken(null); location.hash = '#/entrar'; location.reload(); }
+  if (!res.ok || data.ok === false) throw new Error(data.error || 'Algo ha fallado.');
+  return data;
+}
+
+export async function refreshMe() {
+  store.me = await api('/me');
+  store.online = store.me.online;
+  emitLocal('me', store.me);
+  return store.me;
+}
+
+// ---------- Socket ----------
+export let socket = null;
+export function connectSocket() {
+  if (socket) return socket;
+  // eslint-disable-next-line no-undef
+  socket = io({ auth: { token: store.token }, transports: ['websocket', 'polling'] });
+  socket.on('connect', () => { emitLocal('conn', true); socket.emit('invite:list', null, r => { if (r?.ok) { store.invites = r.invites; emitLocal('invites', store.invites); } }); });
+  socket.on('disconnect', () => emitLocal('conn', false));
+  socket.on('connect_error', (e) => {
+    emitLocal('conn', false);
+    if (e.message === 'unauthorized') { setToken(null); location.hash = '#/entrar'; location.reload(); }
+  });
+  socket.on('presence:count', d => { store.online = d.online; emitLocal('online', d.online); });
+  socket.on('queue:status', d => { store.queue = d; emitLocal('queue', d); if (d.error) toast(d.error, 'error'); });
+  socket.on('room:state', d => { store.room = d; emitLocal('room', d); });
+  socket.on('match:found', d => { store.matchId = d.matchId; if (!location.hash.startsWith('#/partida')) location.hash = '#/partida'; });
+  socket.on('match:state', d => emitLocal('match:state', d));
+  socket.on('match:combat', d => emitLocal('match:combat', d));
+  socket.on('match:over', d => emitLocal('match:over', d));
+  socket.on('friends:changed', () => emitLocal('friends', null));
+  socket.on('notice', d => toast(d.text));
+  socket.on('invite:new', inv => {
+    store.invites = [inv, ...store.invites.filter(i => i.id !== inv.id)];
+    emitLocal('invites', store.invites);
+    inviteToast(inv);
+  });
+  return socket;
+}
+export function request(ev, data) {
+  return new Promise((resolve) => {
+    if (!socket || !socket.connected) return resolve({ ok: false, error: 'Sin conexión en tiempo real. Reintentando…' });
+    const t = setTimeout(() => resolve({ ok: false, error: 'El servidor no responde. Inténtalo de nuevo.' }), 10000);
+    socket.emit(ev, data, r => { clearTimeout(t); resolve(r || { ok: false, error: 'Sin respuesta.' }); });
+  });
+}
+
+export async function respondInvite(inv, accept) {
+  const r = await request('invite:respond', { id: inv.id, accept });
+  store.invites = store.invites.filter(i => i.id !== inv.id);
+  emitLocal('invites', store.invites);
+  if (!r.ok) toast(r.error, 'error');
+  else if (accept) location.hash = '#/jugar';
+  return r;
+}
+
+// ---------- DOM ----------
+// h('div.clase#id', { atributos }, ...hijos). El texto se inserta SIEMPRE como texto (seguro).
+export function h(sel, attrs = {}, ...kids) {
+  const [tag, ...rest] = sel.split(/(?=[.#])/);
+  const el = document.createElement(tag || 'div');
+  for (const r of rest) { if (r[0] === '.') el.classList.add(r.slice(1)); else el.id = r.slice(1); }
+  if (attrs && (typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs))) { kids.unshift(attrs); attrs = {}; }
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'html') el.innerHTML = v; // solo para SVG propios
+    else if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k in el && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+export const clear = el => { while (el.firstChild) el.firstChild.remove(); return el; };
+
+export function toast(text, kind = 'info', ms = 4000) {
+  const box = document.getElementById('toasts');
+  const t = h('div.toast.' + kind, { role: 'status' }, text);
+  box.append(t);
+  setTimeout(() => t.classList.add('out'), ms);
+  setTimeout(() => t.remove(), ms + 400);
+  return t;
+}
+function inviteToast(inv) {
+  const box = document.getElementById('toasts');
+  const t = h('div.toast.invite', { role: 'alert' },
+    h('div', `⚓ ${inv.from} te invita a una partida privada.`),
+    h('div.row',
+      h('button.btn.small.gold', { onclick: () => { t.remove(); respondInvite(inv, true); } }, 'Aceptar'),
+      h('button.btn.small', { onclick: () => { t.remove(); respondInvite(inv, false); } }, 'Rechazar')));
+  box.append(t);
+  setTimeout(() => t.remove(), 30000);
+}
+
+export function modal(title, body, actions = [{ label: 'Cerrar' }]) {
+  return new Promise(resolve => {
+    const close = v => { wrap.remove(); document.removeEventListener('keydown', key); resolve(v); };
+    const key = e => { if (e.key === 'Escape') close(null); };
+    const wrap = h('div.modal-wrap', { onclick: e => { if (e.target === wrap) close(null); } },
+      h('div.modal.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('h2', title), h('div.modal-body', body),
+        h('div.modal-actions', actions.map(a => h('button.btn' + (a.primary ? '.gold' : '') + (a.danger ? '.danger' : ''),
+          { onclick: () => close(a.value ?? a.label) }, a.label)))));
+    document.body.append(wrap);
+    document.addEventListener('keydown', key);
+    wrap.querySelector('.modal-actions button:last-child')?.focus();
+  });
+}
+export async function confirmBox(title, text, okLabel = 'Confirmar') {
+  const r = await modal(title, h('p', text), [{ label: 'Cancelar', value: false }, { label: okLabel, value: true, primary: true }]);
+  return r === true;
+}
+
+export async function busy(btn, fn) {
+  if (btn.disabled) return;
+  const txt = btn.textContent;
+  btn.disabled = true; btn.classList.add('loading');
+  try { return await fn(); }
+  catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.classList.remove('loading'); btn.textContent = txt; }
+}
+
+// ---------- Tiempo ----------
+export function timeLeft(iso) {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return 'finalizada';
+  const d = Math.floor(ms / 86400000), hh = Math.floor(ms / 3600000) % 24, mm = Math.floor(ms / 60000) % 60;
+  return d > 0 ? `${d} d ${hh} h` : hh > 0 ? `${hh} h ${mm} min` : `${mm} min`;
+}
+
+// ---------- Cartas ----------
+export const ROLE_LABEL = { ataque: 'Ataque', resistente: 'Resistente', equilibrado: 'Equilibrado', apoyo: 'Apoyo' };
+
+export function cardEl(cardId, { qty, locked, stats, onClick, compact, selected, tag, extraClass } = {}) {
+  const c = CARD_BY_ID[cardId];
+  const atk = stats?.atk ?? c.atk, hp = stats?.hp ?? c.hp, maxHp = stats?.maxHp ?? c.hp;
+  const el = h(`${onClick ? 'button' : 'div'}.card.r-${c.rarity}` + (compact ? '.compact' : '') + (locked ? '.locked' : '') + (selected ? '.selected' : '') + (extraClass && extraClass.trim() ? '.' + extraClass.trim().split(/\s+/).join('.') : ''),
+    { onclick: onClick, type: onClick ? 'button' : undefined, 'aria-label': `${c.name}, ataque ${atk}, vida ${hp}${c.bff ? ', BFF' : ''}` },
+    h('div.card-cost', { title: 'Coste de energía' }, String(c.cost)),
+    c.bff ? h('div.card-bff', { title: 'BFF: puede compartir carril' }, 'BFF') : null,
+    h('div.card-art', { html: artSvg(c.art, c.rarity) }),
+    h('div.card-name', c.name),
+    compact ? null : h('div.card-text', c.abilities.length ? c.abilities.map(a => abilityText(a)).join(' ') : c.desc),
+    h('div.card-stats',
+      h('span.stat.atk', { title: 'Ataque' }, '⚔ ', String(atk)),
+      h('span.stat.hp' + (hp < maxHp ? '.hurt' : ''), { title: 'Vida' }, '❤ ', String(hp))),
+    compact ? null : h('div.card-rarity', RARITY_LABEL[c.rarity], qty !== undefined ? h('span.card-qty', locked ? ' · No la tienes' : ` · tienes x${qty}`) : null),
+    tag ? h('div.card-tag', tag) : null,
+  );
+  return el;
+}
+
+export function cardDetail(cardId, extra) {
+  const c = CARD_BY_ID[cardId];
+  return modal(c.name, h('div.detail',
+    cardEl(cardId),
+    h('div.detail-info',
+      h('p', h('b', 'Rareza: '), RARITY_LABEL[c.rarity], ' · ', h('b', 'Rol: '), ROLE_LABEL[c.role]),
+      h('p', h('b', 'Coste: '), `${c.cost} de energía · `, h('b', 'Ataque: '), String(c.atk), ' · ', h('b', 'Vida: '), String(c.hp)),
+      h('p', h('b', 'BFF: '), c.bff ? 'Sí — puede compartir carril con otro personaje.' : 'No — necesita un compañero con BFF para compartir carril.'),
+      c.abilities.length ? h('ul', c.abilities.map(a => h('li', abilityText(a)))) : h('p', 'Sin habilidades especiales.'),
+      h('p.muted', h('i', c.desc)),
+      extra || null)));
+}
+
+export function heroArt(heroId) {
+  const hero = HERO_BY_ID[heroId] || HERO_BY_ID.h_barbaferro;
+  return h('div.hero-art', { style: { '--hero': hero.color }, html: artSvg(hero.art, 'comun', { bg: false }) });
+}
+export function avatarEl(key, size = 40) {
+  return h('div.avatar', { style: { width: size + 'px', height: size + 'px' }, html: artSvg(key, 'comun', { bg: false }) });
+}
+
+export const prefs = {
+  get anim() {
+    try { const v = localStorage.getItem('cm_anim'); if (v !== null) return v === '1'; } catch {}
+    return !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  },
+  set anim(v) { try { localStorage.setItem('cm_anim', v ? '1' : '0'); } catch {} },
+};
