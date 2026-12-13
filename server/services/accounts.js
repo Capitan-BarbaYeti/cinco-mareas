@@ -3,10 +3,11 @@ import { STARTER_COLLECTION, STARTER_DECK, HEROES, COSMETICS, HERO_BY_ID, COSMET
 import { randomBytes } from 'node:crypto';
 import { USERNAME_RE, hashPassword, verifyPassword, createSession, suspensionMessage, isAdmin, verifyGoogleCredential } from '../auth.js';
 import { HttpError } from '../errors.js';
+import { attachReferrer } from './progress.js';
 
 export const AVATARS = ['skull', 'anchor', 'parrot', 'compass', 'kraken', 'ship', 'chest', 'hook'];
 
-export async function register(db, username, password) {
+export async function register(db, username, password, ref = null) {
   if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
     throw new HttpError(400, 'El nombre debe tener entre 3 y 16 caracteres: letras, números o _.');
   }
@@ -17,14 +18,14 @@ export async function register(db, username, password) {
   const userId = await db.tx(async t => {
     const exists = await t.one('SELECT 1 FROM users WHERE username_lc = $1', [username.toLowerCase()]);
     if (exists) throw new HttpError(409, 'Ese nombre de pirata ya está cogido.');
-    return createUserTx(t, { username, hash, salt });
+    return createUserTx(t, { username, hash, salt, ref });
   });
   const token = await createSession(db, userId);
   return { token, userId };
 }
 
 // Crea la cuenta con todo lo inicial (monedas, cartas, héroes, mazo). Dentro de una transacción.
-async function createUserTx(t, { username, hash, salt, googleSub = null, email = null }) {
+async function createUserTx(t, { username, hash, salt, googleSub = null, email = null, ref = null }) {
   {
     const u = await t.one(
       `INSERT INTO users (username, username_lc, pass_hash, pass_salt, coins, google_sub, email)
@@ -40,12 +41,13 @@ async function createUserTx(t, { username, hash, salt, googleSub = null, email =
     await t.query('UPDATE users SET active_deck_id = $1 WHERE id = $2', [d.id, u.id]);
     await t.query(`INSERT INTO ledger (user_id, amount, reason) VALUES ($1, $2, 'cuenta_nueva')`,
       [u.id, GAME_CONFIG.economy.startingCoins]);
+    if (ref) await attachReferrer(t, u.id, ref);
     return u.id;
   }
 }
 
 // Entrar con Google: si es la primera vez, crea la cuenta con un nombre de pirata a partir del correo.
-export async function loginWithGoogle(db, credential) {
+export async function loginWithGoogle(db, credential, ref = null) {
   const g = await verifyGoogleCredential(credential);
   if (!g) throw new HttpError(401, 'No se pudo comprobar tu cuenta de Google. Inténtalo de nuevo.');
   let u = await db.one('SELECT id, suspended_until, suspend_reason FROM users WHERE google_sub = $1', [g.sub]);
@@ -58,7 +60,7 @@ export async function loginWithGoogle(db, credential) {
         if (i > 20) throw new HttpError(500, 'No se pudo crear el nombre de pirata.');
       }
       const { hash, salt } = await hashPassword(randomBytes(32).toString('hex')); // contraseña imposible de adivinar
-      return createUserTx(t, { username: name, hash, salt, googleSub: g.sub, email: g.email });
+      return createUserTx(t, { username: name, hash, salt, googleSub: g.sub, email: g.email, ref });
     });
     u = { id };
   } else {

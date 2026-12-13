@@ -1,6 +1,7 @@
 import { h, clear, api, setToken } from '../core.js';
 import { artImg } from '../art.js';
 
+const refCode = () => { try { return localStorage.getItem('cm_ref') || null; } catch { return null; } };
 export function renderAuth(root, onDone) {
   let mode = 'login';
   const err = h('p.form-error', { role: 'alert' });
@@ -23,7 +24,7 @@ export function renderAuth(root, onDone) {
       err.textContent = '';
       submit.disabled = true; submit.classList.add('loading');
       try {
-        const r = await api(mode === 'login' ? '/login' : '/register', { method: 'POST', body: { username: user.value.trim(), password: pass.value } });
+        const r = await api(mode === 'login' ? '/login' : '/register', { method: 'POST', body: { username: user.value.trim(), password: pass.value, ref: refCode() } });
         setToken(r.token);
         location.hash = '#/inicio';
         await onDone();
@@ -53,7 +54,7 @@ export function renderAuth(root, onDone) {
         callback: async ({ credential }) => {
           err.textContent = '';
           try {
-            const r = await api('/google', { method: 'POST', body: { credential } });
+            const r = await api('/google', { method: 'POST', body: { credential, ref: refCode() } });
             setToken(r.token); location.hash = '#/inicio'; await onDone();
           } catch (ex) { err.textContent = ex.message; }
         },

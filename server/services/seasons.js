@@ -1,13 +1,14 @@
 import { GAME_CONFIG } from '../../shared/config.js';
 import { computeReward } from '../../shared/rewards.js';
 import { HttpError } from '../errors.js';
+import { rankDelta, rankInfo, RANKS } from '../../shared/ranks.js';
 
 // Temporada activa. Si no hay ninguna, crea la siguiente automáticamente
 // (las temporadas nunca borran colección, monedas ni cuentas).
 export async function currentSeason(db) {
   let s = await db.one('SELECT * FROM seasons WHERE starts_at <= now() AND ends_at > now() ORDER BY id DESC LIMIT 1');
   if (s) return s;
-  return db.tx(async t => {
+  const created = await db.tx(async t => {
     await t.query('LOCK TABLE seasons IN EXCLUSIVE MODE');
     s = await t.one('SELECT * FROM seasons WHERE starts_at <= now() AND ends_at > now() ORDER BY id DESC LIMIT 1');
     if (s) return s;
@@ -15,6 +16,42 @@ export async function currentSeason(db) {
     return t.one(`INSERT INTO seasons (name, starts_at, ends_at) VALUES ($1, now(), now() + ($2 || ' days')::interval) RETURNING *`,
       [`Temporada ${n.n + 1}`, String(GAME_CONFIG.seasonLengthDays)]);
   });
+  await settleEndedSeasons(db).catch(e => console.error('[temporada] error al repartir premios', e));
+  return created;
+}
+
+// Reparte una sola vez los doblones de fin de temporada según el rango de cada jugador.
+export async function settleEndedSeasons(db, notify = () => {}) {
+  const ended = await db.many('SELECT id, name FROM seasons WHERE ends_at <= now() AND settled_at IS NULL ORDER BY id');
+  const paid = [];
+  for (const season of ended) {
+    await db.tx(async t => {
+      const lock = await t.one('UPDATE seasons SET settled_at = now() WHERE id = $1 AND settled_at IS NULL RETURNING id', [season.id]);
+      if (!lock) return;
+      const rows = await t.many('SELECT user_id, points FROM season_stats WHERE season_id = $1', [season.id]);
+      for (const r of rows) {
+        const info = rankInfo(r.points);
+        const ins = await t.one(`INSERT INTO season_payouts (season_id, user_id, rank, points, coins) VALUES ($1, $2, $3, $4, $5)
+          ON CONFLICT DO NOTHING RETURNING coins`, [season.id, r.user_id, info.level, r.points, info.seasonCoins]);
+        if (ins && ins.coins > 0) {
+          await t.query('UPDATE users SET coins = coins + $1 WHERE id = $2', [ins.coins, r.user_id]);
+          await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'fin_temporada', $3)`,
+            [r.user_id, ins.coins, JSON.stringify({ season: season.id, rank: info.name })]);
+          paid.push({ userId: r.user_id, coins: ins.coins, rank: info.name, season: season.name });
+        }
+      }
+    });
+  }
+  for (const p of paid) notify(p);
+  return paid;
+}
+
+export async function unseenPayouts(db, userId) {
+  return db.many(`SELECT p.season_id, s.name AS season, p.rank, p.points, p.coins FROM season_payouts p JOIN seasons s ON s.id = p.season_id
+    WHERE p.user_id = $1 AND NOT p.seen ORDER BY p.season_id`, [userId]);
+}
+export async function markPayoutsSeen(db, userId) {
+  await db.query('UPDATE season_payouts SET seen = true WHERE user_id = $1 AND NOT seen', [userId]);
 }
 
 export async function activeEvents(db) {
@@ -47,7 +84,9 @@ export async function seasonOverview(db, userId) {
   }));
   return {
     season: { id: season.id, name: season.name, startsAt: season.starts_at, endsAt: season.ends_at },
-    events, me: { ...mine, position: myPos?.pos ?? null }, leaderboard: board.map(r => ({ ...r, pos: Number(r.pos) })), tiers,
+    events, me: { ...mine, position: myPos?.pos ?? null, rank: rankInfo(mine.points) },
+    leaderboard: board.map(r => ({ ...r, pos: Number(r.pos), rank: rankInfo(r.points).level })), tiers,
+    ranks: RANKS.map((r, i) => ({ level: i + 1, name: r.name, min: r.min, lose: r.lose, seasonCoins: r.seasonCoins, color: r.color })),
   };
 }
 
@@ -86,6 +125,8 @@ export async function recordMatchEnd(db, match) {
         `SELECT pos::int, points FROM (SELECT user_id, points, rank() OVER (ORDER BY points DESC, wins DESC) AS pos
            FROM season_stats WHERE season_id = $1) x WHERE user_id = $2`, [season.id, userId]);
       const rw = computeReward(result, multipliers);
+      const ranked = match.mode === 'public';
+      rw.rankPoints = ranked ? rankDelta(result, before?.points || 0) : 0;
       let granted = false;
       if (upd) {
         const ins = await t.one(
@@ -99,9 +140,9 @@ export async function recordMatchEnd(db, match) {
             await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'partida', $3)`,
               [userId, rw.coins, JSON.stringify({ match: match.id })]);
           }
-          await t.query(
+          if (ranked) await t.query(
             `INSERT INTO season_stats (season_id, user_id, points, wins, losses, draws) VALUES ($1, $2, $3, $4, $5, $6)
-             ON CONFLICT (season_id, user_id) DO UPDATE SET points = season_stats.points + EXCLUDED.points,
+             ON CONFLICT (season_id, user_id) DO UPDATE SET points = GREATEST(0, season_stats.points + EXCLUDED.points),
                wins = season_stats.wins + EXCLUDED.wins, losses = season_stats.losses + EXCLUDED.losses,
                draws = season_stats.draws + EXCLUDED.draws, updated_at = now()`,
             [season.id, userId, rw.rankPoints, result === 'win' ? 1 : 0, result === 'loss' ? 1 : 0, result === 'draw' ? 1 : 0]);

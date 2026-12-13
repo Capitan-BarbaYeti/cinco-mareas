@@ -195,3 +195,34 @@ CREATE TABLE IF NOT EXISTS admin_log (
   detail     JSONB NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Fin de temporada: doblones según el rango alcanzado (una sola vez)
+ALTER TABLE seasons ADD COLUMN IF NOT EXISTS settled_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS season_payouts (
+  season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rank      INTEGER NOT NULL,
+  points    INTEGER NOT NULL,
+  coins     INTEGER NOT NULL,
+  seen      BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (season_id, user_id)
+);
+-- Batallas contra bots jugadas en el servidor
+CREATE TABLE IF NOT EXISTS bot_matches (
+  id         UUID PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  crew_id    TEXT NOT NULL,
+  result     TEXT,
+  reason     TEXT,
+  rounds     INTEGER NOT NULL DEFAULT 0,
+  coins      INTEGER NOT NULL DEFAULT 0,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS bot_matches_user ON bot_matches (user_id, ended_at);
+-- Enlaces de invitación
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_ref_code ON users (ref_code) WHERE ref_code IS NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_paid_at TIMESTAMPTZ;

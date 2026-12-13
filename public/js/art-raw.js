@@ -429,6 +429,40 @@ function emoteFace(kind) {
   return s;
 }
 
+
+// ---------- cofres de la tienda ----------
+function chestArt(kind) {
+  const wood = kind === 'capitan' ? '#5a1a14' : kind === 'naufrago' ? '#4a4a38' : '#6a4422';
+  const wood2 = shadow(wood);
+  const metal = kind === 'capitan' ? P.gold : kind === 'naufrago' ? '#5a7a6a' : '#55534c';
+  let s = `<ellipse cx="60" cy="108" rx="48" ry="7" fill="#000" opacity=".45"/>`;
+  // cuerpo
+  s += `<path d="M14 58 L106 58 L102 104 L18 104Z" fill="${wood}" ${st(2.6)}/>`;
+  s += `<path d="M82 58 L106 58 L102 104 L84 104 Q88 80 82 58Z" fill="${wood2}"/>`;
+  s += `<path d="M16 72 H104 M17 88 H103" stroke="${INK}" stroke-width="1.4" opacity=".6"/>`;
+  // tapa
+  s += `<path d="M12 58 Q14 22 60 20 Q106 22 108 58Z" fill="${wood}" ${st(2.6)}/>`;
+  s += `<path d="M74 21 Q106 26 108 58 L86 58 Q88 34 74 21Z" fill="${wood2}"/>`;
+  s += `<path d="M24 50 Q30 30 54 26" stroke="${shade(wood, .3)}" stroke-width="2" fill="none" opacity=".7"/>`;
+  // herrajes
+  for (const x of [26, 94]) s += `<path d="M${x - 5} 22 Q${x - 6} 40 ${x - 5} 104 L${x + 5} 104 Q${x + 6} 40 ${x + 5} 22Z" fill="${metal}" ${st(1.8)}/><circle cx="${x}" cy="66" r="1.8" fill="${INK}"/><circle cx="${x}" cy="96" r="1.8" fill="${INK}"/>`;
+  s += `<path d="M10 56 H110 V62 H10Z" fill="${metal}" ${st(1.8)}/>`;
+  s += `<rect x="50" y="54" width="20" height="22" rx="3" fill="${metal}" ${st(2)}/><path d="M60 62 v8" stroke="${INK}" stroke-width="3"/><circle cx="60" cy="62" r="3" fill="${INK}"/>`;
+  if (kind === 'normal') {
+    s += `<path d="M36 80 l6 10 M70 92 l8 -6" stroke="${INK}" stroke-width="1.6"/>`;
+  } else if (kind === 'naufrago') {
+    s += `<path d="M18 104 q4 -14 -2 -24 M30 104 q2 -10 -4 -16 M98 104 q-2 -14 4 -22" stroke="#3a7a3a" stroke-width="3" fill="none"/>`;
+    for (const [x, y] of [[34, 68], [44, 94], [78, 82], [90, 70], [40, 40], [70, 34], [62, 96]]) s += `<path d="M${x - 4} ${y} q4 -6 8 0z" fill="#c8c0a8" ${st(1)}/>`;
+    s += `<path d="M84 30 q8 -4 10 4 q-6 4 -10 -4z" fill="#d0a080" ${st(1)}/><circle cx="20" cy="40" r="3" fill="none" stroke="#a8e0d0" stroke-width="1.2"/><circle cx="14" cy="30" r="2" fill="none" stroke="#a8e0d0" stroke-width="1"/>`;
+  } else {
+    s += `<g transform="translate(60 40)"><path d="M-8 2 Q-8 -9 0 -9 Q8 -9 8 2 Q8 6 5 7 L5 10 L-5 10 L-5 7 Q-8 6 -8 2Z" fill="${P.bone}" ${st(1.4)}/><path d="M-5 -2 h3.6 v3.6 h-3.6z M1.4 -2 h3.6 v3.6 h-3.6z" fill="${INK}"/><path d="M-14 12 L14 -6 M14 12 L-14 -6" stroke="${P.bone}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+    for (const [x, y, c] of [[30, 82, '#c02030'], [86, 84, '#2a6ac0'], [40, 96, '#2a9a4a'], [76, 96, '#c02030']]) s += `<path d="M${x} ${y - 5} l5 5 l-5 5 l-5 -5z" fill="${c}" ${st(1.2)}/><path d="M${x - 1} ${y - 3} l2 2" stroke="#fff" stroke-width="1"/>`;
+    s += `<path d="M30 20 l3 -8 l3 8 M84 20 l3 -8 l3 8" fill="${P.gold}" ${st(1)}/>`;
+    s += `<path d="M40 58 q-6 -8 2 -14 M80 58 q6 -8 -2 -14" stroke="${P.gold}" stroke-width="2" fill="none" opacity=".8"/>`;
+  }
+  return s;
+}
+
 // ---------- recetas ----------
 const ART = {
   cutlass:   { scene: 'blood', draw: id => brute({ skin: '#c4936a', coat: '#4a1e18', hat: 'bandana', hatC: '#2a3a5a', hair: true, hairC: '#5a3018', mouth: 'sneer', goldTooth: true, brow: 'mad', face: 'gaunt', nose: 'crooked', strap: true, scars: ['lip'], stubble: true, beard: 'stubble' }, id) + PROPS.cutlass },
@@ -474,6 +508,9 @@ const ART = {
   hero_anchor:  { scene: 'fog', draw: id => brute({ skin: '#9a7050', coat: '#26403e', hat: 'cap', hatC: '#1a2c2a', beard: 'full', beardC: '#c8c0b0', mouth: 'grim', brow: 'scowl', old: true, face: 'wide', nose: 'crooked', strap: true, earTorn: true, tattoo: true }, id) + `<path d="M102 120 V64 M92 74 H112 M86 104 Q102 124 118 104" stroke="#2a2e2e" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="102" cy="60" r="5" fill="none" stroke="#2a2e2e" stroke-width="3"/>` },
   hero_compass: { scene: 'night', draw: id => brute({ skin: '#c8a688', coat: '#2e2244', hat: 'bicorne', hatC: '#1e1630', hair: true, hairC: '#b8a060', mouth: 'smirk', brow: 'scowl', eye: '#5a4a8a', earring: true, face: 'gaunt', nose: 'beak', chain: true, deadEye: true }, id) + `<circle cx="100" cy="100" r="12" fill="#cdb88c" ${st(2)}/><path d="M100 90 l3 10 l-3 10 l-3 -10z" fill="${P.blood2}"/>` },
   // avatares sin fondo
+  chest_normal:   { draw: () => chestArt('normal') },
+  chest_naufrago: { draw: () => chestArt('naufrago') },
+  chest_capitan:  { draw: () => chestArt('capitan') },
   emote_happy: { draw: () => emoteFace('happy') },
   emote_sad:   { draw: () => emoteFace('sad') },
   emote_angry: { draw: () => emoteFace('angry') },

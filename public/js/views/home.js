@@ -1,4 +1,4 @@
-import { store, h, clear, on, refreshMe, request, toast, timeLeft, avatarEl, heroArt, respondInvite, api } from '../core.js';
+import { store, h, clear, on, refreshMe, request, toast, timeLeft, avatarEl, heroArt, respondInvite, api, rankEmblem } from '../core.js';
 import { HERO_BY_ID } from '/shared/cards.js';
 
 export async function renderHome(root) {
@@ -69,7 +69,7 @@ export async function renderHome(root) {
       h('div.hero-right',
         h('div.row', avatarEl(p.avatar, 48), h('div', h('h1.title.sm', p.username), h('div.muted', `Capitanea a ${hero.name}`))),
         h('div.resources', h('div.res', h('span.coin-ico', '●'), h('b', String(p.coins)), ' doblones'),
-          h('div.res', h('b', String(me.seasonMe.points)), ' puntos de temporada'),
+          h('a.res.rank-res', { href: '#/temporada' }, rankEmblem(me.rank.level, me.rank.color, 22), h('b', me.rank.name), ` · ${me.rank.points} pts`),
           h('div.res', h('b', me.seasonMe.position ? `#${me.seasonMe.position}` : '—'), ' en la clasificación')),
         quick,
         h('div.row.wrap',
@@ -82,6 +82,25 @@ export async function renderHome(root) {
       mult !== 1 ? h('p.mult-banner', `Multiplicador de recompensas activo: x${Math.round(mult * 100) / 100}`) : h('p.muted', 'Sin multiplicadores activos.'),
       me.pendingRewards.length ? h('a.btn.gold', { href: '#/temporada' }, `Recoger ${me.pendingRewards.length} recompensa(s)`) : null,
       h('h3', 'Eventos'), h('ul.events', events)),
-    h('section.panel', h('h2', 'Amigos'), friendsBox, h('a.btn.small', { href: '#/amigos' }, 'Gestionar amigos'))));
+    h('section.panel', h('h2', 'Amigos'), friendsBox, h('a.btn.small', { href: '#/amigos' }, 'Gestionar amigos')),
+    referralPanel(me)));
   return () => offs.forEach(f => f());
+}
+
+// Enlace de invitación propio del jugador.
+function referralPanel(me) {
+  const r = me.referral;
+  if (!r) return null;
+  const link = `${location.origin}/?ref=${r.code}`;
+  const input = h('input.ref-link', { value: link, readonly: true, 'aria-label': 'Tu enlace de invitación', onfocus: e => e.target.select() });
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Enlace copiado. ¡Pásaselo a tus amigos!'); }
+    catch { input.focus(); input.select(); toast('Selecciona el enlace y cópialo.'); }
+  };
+  return h('section.panel.referral',
+    h('h2', '🤝 Invita a tu tripulación'),
+    h('p', `Pasa tu enlace. Cuando alguien cree su cuenta con él y juegue 1 partida competitiva o 3 batallas contra bots, recibes `, h('b', `${r.reward} doblones`), ' por cada pirata.'),
+    h('div.row.newmsg', input, h('button.btn.gold.small', { onclick: copy }, 'Copiar'),
+      navigator.share ? h('button.btn.small', { onclick: () => navigator.share({ title: 'Cinco Mareas', text: '¡Únete a mi tripulación en Cinco Mareas!', url: link }).catch(() => {}) }, 'Compartir') : null),
+    h('p.small.muted', `Han entrado con tu enlace: ${r.invited} · ya han cumplido: ${r.rewarded} · has ganado: ${r.earned} ●`));
 }

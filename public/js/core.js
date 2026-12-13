@@ -239,3 +239,10 @@ export const prefs = {
   },
   set anim(v) { try { localStorage.setItem('cm_anim', v ? '1' : '0'); } catch {} },
 };
+
+// Insignia del rango: escudo con el número en el color del rango.
+export function rankEmblem(level, color, size = 30) {
+  const svg = `<svg viewBox="0 0 40 44" width="${size}" height="${size * 1.1}" aria-hidden="true"><path d="M20 2 L37 8 L35 26 Q32 36 20 42 Q8 36 5 26 L3 8 Z" fill="${color}" stroke="#0b0705" stroke-width="2.5"/><path d="M20 6 L33 11 L31 25 Q29 33 20 38" fill="rgba(0,0,0,.22)"/><text x="20" y="28" text-anchor="middle" font-family="Pirata One, Georgia, serif" font-size="18" fill="#fff" stroke="#0b0705" stroke-width="3" paint-order="stroke">${level}</text></svg>`;
+  return h('span.rank-emblem', { html: svg });
+}
+

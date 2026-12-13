@@ -147,7 +147,7 @@ test('partida privada completa: ocultación, validación, revelación idéntica,
   const hist = await a.api('/matches');
   assert.equal(hist.matches[0].id, matchId);
   const season = await a.api('/season');
-  assert.ok(season.leaderboard.length >= 1);
+  assert.equal(season.me.points, 0, 'las partidas privadas no cuentan para el rango competitivo');
   a.close(); b.close();
 });
 

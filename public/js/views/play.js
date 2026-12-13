@@ -1,8 +1,8 @@
-import { store, h, clear, on, request, toast, api, avatarEl, busy, heroArt } from '../core.js';
+import { store, h, clear, on, request, toast, api, avatarEl, busy, heroArt, refreshMe } from '../core.js';
 import { CREWS } from '/shared/bots.js';
-import { startBotMatch } from '../offline.js';
 
 export async function renderPlay(root) {
+  await refreshMe().catch(() => {});
   const offs = [];
   const deckInfo = h('p.muted.small');
   api('/decks').then(d => {
@@ -93,13 +93,17 @@ export async function renderPlay(root) {
   offs.push(on('room', drawPrivate));
   offs.push(on('friends', () => { if (store.room) drawPrivate(); }));
 
+  const bi = store.me?.bots || { rewards: {}, dailyLimit: 15, rewardedToday: 0 };
+  const left = Math.max(0, bi.dailyLimit - bi.rewardedToday);
   const bots = h('section.panel.bots',
-    h('h2', 'Sin conexión: batallas contra bots'),
-    h('p.muted.small', 'Practica contra tripulaciones controladas por el juego, de más fácil a más difícil. Se juega con tu mazo activo y no dan doblones ni puntos.'),
+    h('h2', 'Batallas contra bots'),
+    h('p.muted.small', 'Lucha contra tripulaciones controladas por el juego, de más fácil a más difícil, con tu mazo activo. Ganar da doblones (empatar, la mitad). No cuentan para el rango competitivo.'),
+    h('p.small', left ? `Hoy te quedan ${left} victorias con premio (de ${bi.dailyLimit}).` : `Hoy ya has cobrado tus ${bi.dailyLimit} victorias con premio: ahora son de práctica. Mañana vuelven los premios.`),
     h('div.crew-list', CREWS.map(c => h('div.crew',
       heroArt(c.heroId),
       h('div.crew-info', h('div.crew-stars', '★'.repeat(c.stars) + '☆'.repeat(5 - c.stars)), h('b', c.name), h('div.small.muted', c.captain), h('p.small', c.desc)),
-      h('button.btn.gold', { onclick: e => busy(e.target, () => startBotMatch(c.id)) }, 'Zarpar')))));
+      h('div.crew-act', h('div.crew-prize', `+${bi.rewards[c.id] ?? 0} ●`),
+        h('button.btn.gold', { onclick: e => busy(e.target, async () => { const r = await request('bot:start', { crewId: c.id }); if (!r.ok) toast(r.error, 'error'); }) }, 'Zarpar'))))));
 
   clear(root).append(h('div.play', h('h1.title.sm', '¡A las armas!'), h('div.grid2', pub, priv), bots,
     h('section.panel.rules-mini', h('h2', 'Cómo se juega'),

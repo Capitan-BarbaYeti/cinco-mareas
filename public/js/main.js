@@ -1,9 +1,12 @@
 // Arranque de la aplicación de una sola página (los menús cambian sin recargar).
 import { music, musicButton, setScene } from './music.js';
 import { renderMessages } from './views/messages.js';
-import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs } from './core.js';
+import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs, rankEmblem } from './core.js';
 import { HEROES, HERO_BY_ID, COSMETICS } from '/shared/cards.js';
 import { artImg } from './art.js';
+import { RANKS } from '/shared/ranks.js';
+
+const rankName = lvl => RANKS[lvl - 1]?.name || '';
 import { renderAuth } from './views/auth.js';
 import { renderHome } from './views/home.js';
 import { renderPlay } from './views/play.js';
@@ -15,6 +18,9 @@ import { renderMatch } from './views/match.js';
 import { renderAdmin } from './views/admin.js';
 
 const app = document.getElementById('app');
+// Enlace de invitación: ?ref=CODIGO se guarda para usarlo al crear la cuenta.
+try { const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[A-Za-z0-9]{4,12}$/.test(ref)) localStorage.setItem('cm_ref', ref.toUpperCase()); } catch {}
+
 const ROUTES = {
   inicio: { label: 'Inicio', icon: 'ship', render: renderHome },
   jugar: { label: 'Jugar', icon: 'skull', render: renderPlay },
@@ -34,6 +40,7 @@ function buildShell() {
   const online = h('span.online', '');
   const conn = h('span.conn.off', { title: 'Conexión en tiempo real' });
   const avatarBox = h('span');
+  const rankBox = h('a.rank-badge', { href: '#/temporada', title: 'Tu rango competitivo' });
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
     Object.entries(ROUTES).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
@@ -41,7 +48,7 @@ function buildShell() {
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artImg('anchor', { bg: false }) }), h('span', 'Cinco Mareas')),
     nav,
-    h('div.topinfo', conn, online, musicButton(h),
+    h('div.topinfo', conn, online, rankBox, musicButton(h),
       h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
       h('button.profile-btn', { onclick: openProfile, 'aria-label': 'Perfil' }, avatarBox, nameBox)));
   const main = h('main.view', { id: 'view', tabindex: '-1' });
@@ -65,6 +72,19 @@ function buildShell() {
     coins.textContent = store.me.profile.coins;
     clear(avatarBox).append(avatarEl(store.me.profile.avatar, 32));
     nameBox.textContent = store.me.profile.username;
+    const rk = store.me.rank;
+    if (rk) {
+      clear(rankBox).append(rankEmblem(rk.level, rk.color), h('span.rank-txt', h('b', rk.name), h('span.rank-bar', h('span', { style: { width: Math.round(rk.progress * 100) + '%', background: rk.color } }))));
+      rankBox.title = `Rango competitivo: ${rk.name} (${rk.points} puntos)${rk.next ? ` · te faltan ${rk.next.missing} para ${rk.next.name}` : ' · ¡rango máximo!'}`;
+    }
+    if (store.me.seasonPayouts?.length && !upd.shownPayout) {
+      upd.shownPayout = true;
+      const list = store.me.seasonPayouts;
+      modal('🏆 ¡Fin de temporada!', h('div', list.map(p => h('p', `${p.season}: terminaste como `, h('b', p.rank_name || rankName(p.rank)), ` (${p.points} puntos)`,
+        p.coins > 0 ? h('span', ' y recibes ', h('b', `${p.coins} doblones`), '.') : '. Juega partidas competitivas para ganar doblones la próxima vez.')),
+        h('p.small.muted', 'El rango se ha reiniciado: ¡a escalar de nuevo!')), [{ label: '¡Arrr!', primary: true }])
+        .then(() => api('/season/payouts/seen', { method: 'POST' }).catch(() => {}));
+    }
     nav.querySelectorAll('.admin-only').forEach(a => { a.hidden = !store.me.profile.isAdmin; });
   };
   const updOnline = () => { online.textContent = store.online != null ? `${store.online} en línea` : ''; };

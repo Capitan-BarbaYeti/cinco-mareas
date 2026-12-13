@@ -54,10 +54,27 @@ export const GAME_CONFIG = {
   economy: {
     startingCoins: 300,
     cardPrice: { comun: 60, rara: 150, epica: 350, legendaria: 800 },
-    packPrice: 200,           // Cofre de 3 cartas
-    packSize: 3,
-    packOdds: { comun: 0.62, rara: 0.27, epica: 0.09, legendaria: 0.02 },
+    // Cofres: cada carta sale con estas probabilidades. "guarantee": al menos una carta de esa rareza o mejor.
+    chests: [
+      { id: 'chest_normal',   name: 'Cofre normal',          price: 150, size: 3, art: 'chest',
+        odds: { comun: 0.70, rara: 0.24, epica: 0.05, legendaria: 0.01 } },
+      { id: 'chest_naufrago', name: 'Cofre del Náufrago',    price: 350, size: 4, art: 'chest', guarantee: 'rara',
+        odds: { comun: 0.50, rara: 0.33, epica: 0.13, legendaria: 0.04 } },
+      { id: 'chest_capitan',  name: 'Cofre del Capitán',     price: 800, size: 5, art: 'chest', guarantee: 'epica',
+        odds: { comun: 0.30, rara: 0.40, epica: 0.22, legendaria: 0.08 } },
+    ],
+    // Cartas sueltas que siempre se pueden comprar (las demás, solo en cofres).
+    shopCards: ['c_tuerto', 'c_cangrejo', 'c_contramaestre', 'c_arponero'],
   },
+
+  // Batallas contra bots (se juegan en el servidor). Doblones por victoria; empate = mitad.
+  bots: {
+    rewards: { bot_borrachos: 50, bot_cangrejo: 80, bot_niebla: 110, bot_tormenta: 150, bot_galeon: 200 },
+    dailyRewardedWins: 15,    // Victorias con premio al día; después siguen siendo de práctica
+  },
+
+  // Invitaciones: quien trae a un amigo cobra cuando este juega 1 partida competitiva o 3 contra bots.
+  referral: { reward: 100, competitiveMatches: 1, botMatches: 3, minRounds: 2, maxRewarded: 50 },
 
   // Recompensas de progreso de temporada (por puntos de clasificación).
   seasonTiers: [

@@ -119,3 +119,11 @@ Se cambian por situación con un fundido (`public/js/music.js`). Hay un botón p
 - **Mensajes privados** (pestaña Mensajes): texto hasta 300 caracteres, avisos en directo, leído/no leído, bloquear y denunciar. En partida hay un chat corto (140 caracteres) en el panel del registro.
 - **Panel de desarrollador** (solo `ADMIN_EMAILS` / `ADMIN_USERNAMES`): resumen y estado del servidor, anuncio para todos, modo mantenimiento, regalo de doblones a todos, eventos, temporadas, gestión completa de jugadores (cartas, objetos, renombrar, contraseña temporal, silenciar, echar, suspender, avisos), partidas en directo, denuncias, estadísticas de cartas y economía, laboratorio de combate, partidas de prueba con trucos contra bots, registro de errores, registro de acciones del administrador y copia de seguridad descargable.
 - Los mensajes privados solo los ve el administrador si alguien los denuncia.
+
+## Bots con premio, cofres, rangos e invitaciones
+
+- **Bots**: se juegan en el servidor. Victoria: 50 / 80 / 110 / 150 / 200 doblones según la tripulación (empate, la mitad). Máximo 15 victorias con premio al día (`shared/config.js` → `bots`). No cuentan para el rango.
+- **Cofres**: normal (150, 3 cartas), del Náufrago (350, 4 cartas, al menos una rara) y del Capitán (800, 5 cartas, al menos una épica). Al abrir, lo especial sale al final y el cofre brilla del color de la mejor carta.
+- **Cartas sueltas**: siempre las mismas cuatro (`economy.shopCards`).
+- **Rango competitivo** (`shared/ranks.js`): 10 rangos, solo partidas públicas, perder resta a partir de Contramaestre, se reinicia cada temporada y al terminar se cobran doblones según el rango.
+- **Invitaciones**: cada jugador tiene su enlace (`/?ref=CODIGO`). Cuando el invitado juega 1 partida competitiva o 3 contra bots (de al menos 2 rondas), quien invitó recibe 100 doblones (máximo 50 invitados con premio).

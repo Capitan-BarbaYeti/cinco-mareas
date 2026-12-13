@@ -8,7 +8,7 @@ import { createDb } from './db.js';
 import { createApi } from './api.js';
 import { Lobby } from './game/lobby.js';
 import { GAME_CONFIG } from '../shared/config.js';
-import { currentSeason } from './services/seasons.js';
+import { currentSeason, settleEndedSeasons } from './services/seasons.js';
 import { loadSettings } from './settings.js';
 import { installDevLog } from './devlog.js';
 
@@ -20,6 +20,7 @@ export async function startServer({ port = Number(process.env.PORT || 3000), dat
   await db.migrate();
   await loadSettings(db);
   await currentSeason(db);
+  await settleEndedSeasons(db).catch(e => console.error('[temporada]', e));
   // Las partidas en curso viven en memoria: si el servidor se reinició, se cierran sin recompensa.
   await db.query(`UPDATE matches SET ended_at = now(), reason = 'server_restart' WHERE ended_at IS NULL`);
 

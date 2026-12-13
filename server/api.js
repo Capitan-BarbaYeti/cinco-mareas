@@ -10,6 +10,9 @@ import * as shop from './services/shop.js';
 import * as seasons from './services/seasons.js';
 import * as friends from './services/friends.js';
 import * as chat from './services/chat.js';
+import * as progress from './services/progress.js';
+import { rankInfo } from '../shared/ranks.js';
+import { GAME_CONFIG } from '../shared/config.js';
 import { announcement, maintenance } from './settings.js';
 
 export function createApi(db, lobby) {
@@ -41,10 +44,10 @@ export function createApi(db, lobby) {
 
   r.get('/health', wrap(async () => { await db.query('SELECT 1'); return { ok: true, online: lobby.onlineCount() }; }));
 
-  r.post('/register', wrap(async req => { limit(req); return { ok: true, ...(await accounts.register(db, req.body.username, req.body.password)) }; }));
+  r.post('/register', wrap(async req => { limit(req); return { ok: true, ...(await accounts.register(db, req.body.username, req.body.password, req.body.ref)) }; }));
   r.post('/login', wrap(async req => { limit(req); return { ok: true, ...(await accounts.login(db, req.body.username, req.body.password)) }; }));
   r.get('/config', (req, res) => res.json({ ok: true, googleClientId: process.env.GOOGLE_CLIENT_ID || null }));
-  r.post('/google', wrap(async req => { limit(req); return { ok: true, ...(await accounts.loginWithGoogle(db, req.body?.credential)) }; }));
+  r.post('/google', wrap(async req => { limit(req); return { ok: true, ...(await accounts.loginWithGoogle(db, req.body?.credential, req.body?.ref)) }; }));
   r.post('/logout', auth, wrap(async req => { await destroySession(db, req.token); }));
 
   // Resumen para el menú de inicio: perfil, temporada, eventos, notificaciones.
@@ -65,6 +68,9 @@ export function createApi(db, lobby) {
     return {
       ok: true, profile, season: ov.season, events: ov.events, seasonMe: ov.me,
       pendingRewards: pendingTiers, friends: fr.friends, notifications, online: lobby.onlineCount(), avatars: accounts.AVATARS,
+      rank: rankInfo(ov.me.points), seasonPayouts: await seasons.unseenPayouts(db, uid),
+      referral: { code: await progress.ensureRefCode(db, uid), ...(await progress.referralStats(db, uid)) },
+      bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: await progress.botRewardsToday(db, uid) },
       inMatch: lobby.userMatch.get(uid) || null,
     };
   }));
@@ -84,6 +90,7 @@ export function createApi(db, lobby) {
 
   // Temporada y clasificación
   r.get('/season', auth, wrap(async req => ({ ok: true, ...(await seasons.seasonOverview(db, req.user.id)) })));
+  r.post('/season/payouts/seen', auth, wrap(async req => { await seasons.markPayoutsSeen(db, req.user.id); }));
   r.post('/season/claim', auth, wrap(async req => ({ ok: true, ...(await seasons.claimTier(db, req.user.id, req.body?.tier)) })));
   r.get('/matches', auth, wrap(async req => ({ ok: true, matches: await seasons.matchHistory(db, req.user.id) })));
 

@@ -7,6 +7,7 @@ import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek,
 import { CREW_BY_ID } from '/shared/bots.js';
 import { applyPlacements, canJoinLane } from '/shared/formation.js';
 import { artImg } from '../art.js';
+import { rankInfo } from '/shared/ranks.js';
 
 const REASON = { admin: 'Partida terminada por el administrador (empate)', ko: 'Héroe derrotado', double_ko: 'Los dos héroes cayeron a la vez', max_rounds: 'Límite de rondas alcanzado', abandon: 'Abandono por desconexión', surrender: 'Rendición' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -482,12 +483,19 @@ export function renderMatch(root) {
 
   async function showOver(o) {
     store.matchId = null;
-    const rematchCrew = o.mode === 'bot' ? currentCrewId() : null;
-    const rematchDev = o.mode === 'bot' ? currentDev() : null;
-    if (o.mode === 'bot') setTimeout(leaveOffline, 0);
+    const wasOffline = o.mode === 'bot' && !!store.offline;
+    const rematchCrew = o.mode === 'bot' ? (wasOffline ? currentCrewId() : o.meta?.crewId) : null;
+    const rematchDev = wasOffline ? currentDev() : null;
+    if (wasOffline) setTimeout(leaveOffline, 0);
     const title = o.result === 'win' ? '¡VICTORIA!' : o.result === 'loss' ? 'Derrota' : 'Empate';
     const rw = o.reward;
-    const rank = rw && rw.before && rw.after ? `Posición: ${rw.before.pos ? '#' + rw.before.pos : '—'} → #${rw.after.pos} · Puntos: ${rw.before.points} → ${rw.after.points} (+${rw.rankPoints})` : '';
+    let rank = '';
+    if (o.mode === 'public' && rw && rw.before && rw.after) {
+      const b = rankInfo(rw.before.points), a = rankInfo(rw.after.points);
+      rank = `Rango: ${a.name} · puntos ${rw.before.points} → ${rw.after.points} (${rw.rankPoints >= 0 ? '+' : ''}${rw.rankPoints})` +
+        (a.level > b.level ? ` · ¡HAS SUBIDO A ${a.name.toUpperCase()}!` : a.level < b.level ? ` · has bajado a ${a.name}` : '') +
+        (a.next ? ` · te faltan ${a.next.missing} para ${a.next.name}` : '');
+    } else if (o.mode === 'private') rank = 'Partida privada: no cuenta para el rango competitivo.';
     const totalDmg = [0, 0], kills = [0, 0];
     for (const r of o.log) { totalDmg[0] += r.damageToHero[0]; totalDmg[1] += r.damageToHero[1]; kills[0] += r.kills[0]; kills[1] += r.kills[1]; }
     const me = o.you, op = 1 - o.you;
@@ -498,7 +506,9 @@ export function renderMatch(root) {
         h('div.result-summary',
           h('div', `Daño a héroes: tú infligiste ${totalDmg[op]}, recibiste ${totalDmg[me]}.`),
           h('div', `Personajes eliminados: tú ${kills[me]}, rival ${kills[op]}.`)),
-        o.mode === 'bot' ? h('div.reward', h('div.big', 'Partida de práctica'), h('div.small.muted', 'Las batallas contra bots no dan doblones ni puntos de temporada.')) :
+        o.mode === 'bot' && store.offline ? h('div.reward', h('div.big', 'Partida de prueba'), h('div.small.muted', 'Las partidas de prueba del panel no dan doblones.')) :
+        o.mode === 'bot' && rw ? h('div.reward', h('div.big', rw.coins > 0 ? `+${rw.coins} ● doblones` : 'Sin doblones'), h('div.small.muted', rw.formula),
+          rw.remainingToday != null && !rw.limitReached ? h('div.small', `Victorias con premio que te quedan hoy: ${rw.remainingToday}`) : null) :
         rw ? h('div.reward',
           h('div.big', `+${rw.coins} ● doblones`),
           h('div.small.muted', 'Cálculo: ', rw.formula),
@@ -507,7 +517,10 @@ export function renderMatch(root) {
         h('div.row.wrap.center',
           h('a.btn', { href: '#/inicio' }, 'Volver al menú'),
           o.mode === 'bot'
-            ? h('button.btn.gold', { onclick: () => { leaveOffline(); startBotMatch(rematchCrew, rematchDev); } }, 'Revancha')
+            ? h('button.btn.gold', { onclick: async () => {
+              if (wasOffline) { leaveOffline(); startBotMatch(rematchCrew, rematchDev); return; }
+              const r = await request('bot:start', { crewId: rematchCrew }); if (!r.ok) toast(r.error, 'error');
+            } }, 'Revancha')
             : h('button.btn.gold', { onclick: async () => {
               const r = await request('queue:join');
               if (!r.ok) toast(r.error, 'error');

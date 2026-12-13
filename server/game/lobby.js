@@ -8,6 +8,9 @@ import { Match } from './match.js';
 import { userFromToken, suspensionMessage, isAdmin } from '../auth.js';
 import { maintenance } from '../settings.js';
 import { chatMuteMessage } from '../services/chat.js';
+import { startBotRecord, recordBotMatch, checkReferral } from '../services/progress.js';
+import { CREW_BY_ID, botPlan } from '../../shared/bots.js';
+import { STARTER_DECK } from '../../shared/cards.js';
 import { getPlayableDeck } from '../services/collection.js';
 import { currentSeason, recordMatchEnd } from '../services/seasons.js';
 import { friendIds, areFriends } from '../services/friends.js';
@@ -106,6 +109,7 @@ export class Lobby {
     };
     on('queue:join', gated(() => this.joinQueue(userId)));
     on('queue:leave', () => this.leaveQueue(userId));
+    on('bot:start', gated(d => this.startBotMatch(userId, String(d.crewId || ''))));
     on('room:create', gated(() => this.createRoom(userId)));
     on('room:join', d => this.joinRoom(userId, d.code));
     on('room:leave', () => this.leaveRoom(userId));
@@ -346,6 +350,77 @@ export class Lobby {
   }
 
   // ---------- partidas ----------
+  // Paga al que invitó (si toca) y le avisa.
+  async payReferral(userId) {
+    try {
+      const r = await checkReferral(this.db, userId);
+      if (r && r.coins > 0) this.send(r.referrerId, 'notice', { text: `🤝 ${r.name} ya juega gracias a tu enlace: +${r.coins} doblones.` });
+    } catch (e) { console.error('[invitación]', e); }
+  }
+
+  // ---------- batallas contra bots (en el servidor, con doblones) ----------
+  async startBotMatch(userId, crewId) {
+    const crew = CREW_BY_ID[crewId];
+    if (!crew) return { ok: false, error: 'Tripulación desconocida.' };
+    const busy = this.busyReason(userId);
+    if (busy) return { ok: false, error: busy };
+    if (this.userRoom.has(userId)) return { ok: false, error: 'Sal de la sala privada para luchar contra bots.' };
+    const d = await getPlayableDeck(this.db, userId);
+    const deck = d.ok ? d.cards : STARTER_DECK;
+    const u = d.ok ? d : await this.db.one('SELECT username, avatar, hero_id AS "heroId", card_back AS "cardBack" FROM users WHERE id = $1', [userId]);
+    const BOT = 'bot';
+    const lines = ['¡Ja! Habla todo lo que quieras, grumete.', 'Te voy a usar de ancla.', 'Mi loro pelea mejor que tú.', '¿Eso es todo? Mi abuela abordaba más fuerte.',
+      'Calla y pelea.', 'Ron para mí, tablón para ti.', 'Bonitas palabras para alguien que va a acabar en el fondo del mar.', 'Arrr…'];
+    let match;
+    const later = (ms, fn) => { const t = setTimeout(() => { if (match.phase !== 'over') fn(); }, ms); t.unref?.(); };
+    match = new Match({
+      mode: 'bot', cfg: this.cfg, meta: { crewId },
+      players: [
+        { userId, username: u.username, avatar: u.avatar, heroId: u.heroId, cardBack: u.cardBack, deck },
+        { userId: BOT, username: crew.captain, avatar: 'skull', heroId: crew.heroId, cardBack: 'back_abyss', deck: crew.deck, hp: crew.hp },
+      ],
+      hooks: {
+        send: (to, ev, payload) => {
+          if (to !== BOT) return this.send(to, ev, payload);
+          if (ev === 'match:state' && payload.phase === 'prep' && !payload.me.confirmed) {
+            const round = payload.round;
+            later(700 + Math.random() * 1400, () => {
+              if (match.phase !== 'prep' || match.round !== round) return;
+              let plan = [];
+              try { plan = botPlan(payload, crew.ai); } catch (e) { console.error('[bot]', e); }
+              const r = match.confirm(BOT, plan);
+              if (!r.ok) match.confirm(BOT, []);
+            });
+          }
+          if (ev === 'match:emote' && payload.side === 0 && Math.random() < 0.6)
+            later(900 + Math.random() * 900, () => match.emote(BOT, ['happy', 'sad', 'angry'][Math.floor(Math.random() * 3)]));
+          if (ev === 'match:chat' && payload.side === 0 && Math.random() < 0.75)
+            later(1200 + Math.random() * 1500, () => match.chat(BOT, lines[Math.floor(Math.random() * lines.length)]));
+          if (ev === 'match:combat' && Math.random() < 0.3)
+            later(2500 + Math.random() * 2000, () => match.emote(BOT, payload.heroHp[1] < payload.heroHp[0] ? 'angry' : 'happy'));
+        },
+        onEnd: async (m) => {
+          const result = m.winner === null ? 'draw' : m.winner === 0 ? 'win' : 'loss';
+          const rw = await recordBotMatch(this.db, { id: m.id, userId, crewId, result, reason: m.reason, rounds: m.rounds });
+          this.payReferral(userId);
+          return { [userId]: { result, granted: rw.coins > 0, coins: rw.totalCoins,
+            reward: { coins: rw.coins, formula: rw.formula, multipliers: [], rankPoints: 0, limitReached: rw.limitReached, remainingToday: rw.remainingToday } } };
+        },
+        onClosed: (m) => {
+          if (this.userMatch.get(userId) === m.id) this.userMatch.delete(userId);
+          setTimeout(() => this.matches.delete(m.id), 60_000).unref();
+        },
+      },
+    });
+    await startBotRecord(this.db, match.id, userId, crewId);
+    this.matches.set(match.id, match);
+    this.userMatch.set(userId, match.id);
+    this.leaveQueue(userId);
+    this.send(userId, 'match:found', { matchId: match.id });
+    match.start();
+    return { ok: true, matchId: match.id };
+  }
+
   async createMatch(userIds, mode) {
     for (const u of userIds) if (this.userMatch.has(u)) return { ok: false, badUser: u, error: 'Ya estás en una partida.' };
     const decks = [];
@@ -361,7 +436,11 @@ export class Lobby {
         heroId: decks[i].heroId, cardBack: decks[i].cardBack, deck: decks[i].cards })),
       hooks: {
         send: (u, ev, p) => this.send(u, ev, p),
-        onEnd: (m) => recordMatchEnd(this.db, m),
+        onEnd: async (m) => {
+          const r = await recordMatchEnd(this.db, m);
+          if (mode === 'public') for (const u of m.userIds) this.payReferral(u);
+          return r;
+        },
         onClosed: (m) => {
           for (const u of m.userIds) if (this.userMatch.get(u) === m.id) this.userMatch.delete(u);
           setTimeout(() => this.matches.delete(m.id), 60_000).unref();

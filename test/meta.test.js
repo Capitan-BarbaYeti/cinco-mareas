@@ -41,28 +41,45 @@ test('mazos: no se pueden guardar cartas no poseídas ni activar mazos inválido
   p.close();
 });
 
-test('tienda: precio, saldo, inventario y sin gastar dos veces', async () => {
+test('tienda: cofres, cartas fijas, saldo y sin gastar dos veces', async () => {
   const p = await env.player();
-  const poor = await p.api('/shop/buy', { method: 'POST', body: { kind: 'card', itemId: 'c_galeon' } });
+  const notSold = await p.api('/shop/buy', { method: 'POST', body: { kind: 'card', itemId: 'c_galeon' } });
+  assert.equal(notSold.ok, false); assert.match(notSold.error, /cofres/);
+  const poor = await p.api('/shop/buy', { method: 'POST', body: { kind: 'chest', itemId: 'chest_naufrago' } });
   assert.equal(poor.ok, false); assert.match(poor.error, /suficientes/);
-  // Dos compras simultáneas de 200 con 300 monedas: solo una puede salir bien.
-  const [r1, r2] = await Promise.all([
-    p.api('/shop/buy', { method: 'POST', body: { kind: 'pack', itemId: 'pack_basic' } }),
-    p.api('/shop/buy', { method: 'POST', body: { kind: 'pack', itemId: 'pack_basic' } }),
+  const shop = (await p.api('/shop')).shop;
+  assert.deepEqual(shop.cards.map(c => c.id), ['c_tuerto', 'c_cangrejo', 'c_contramaestre', 'c_arponero']);
+  assert.equal(shop.chests.length, 3);
+  // Tres compras simultáneas de 150 con 300 doblones: solo dos pueden salir bien.
+  const rs = await Promise.all([
+    p.api('/shop/buy', { method: 'POST', body: { kind: 'chest', itemId: 'chest_normal' } }),
+    p.api('/shop/buy', { method: 'POST', body: { kind: 'chest', itemId: 'chest_normal' } }),
+    p.api('/shop/buy', { method: 'POST', body: { kind: 'card', itemId: 'c_contramaestre' } }),
   ]);
-  assert.equal([r1, r2].filter(r => r.ok).length, 1);
-  const good = r1.ok ? r1 : r2;
-  assert.equal(good.coins, 100); assert.equal(good.granted.length, 3);
+  assert.equal(rs.filter(r => r.ok).length, 2);
   const me = await p.api('/me');
-  assert.equal(me.profile.coins, 100);
+  assert.equal(me.profile.coins, 0);
   const col = await p.api('/collection');
   const total = Object.values(col.collection).reduce((a, b) => a + b, 0);
-  assert.equal(total, 17 + 3);
-  assert.equal((await p.api('/shop/buy', { method: 'POST', body: { kind: 'card', itemId: 'c_loro' } })).coins, 40);
+  const gained = rs.filter(r => r.ok).reduce((a, r) => a + r.granted.length, 0);
+  assert.equal(total, 17 + gained);
   assert.equal((await p.api('/shop/buy', { method: 'POST', body: { kind: 'hero', itemId: 'h_barbaferro' } })).ok, false, 'héroe gratuito no se compra');
   assert.equal((await p.api('/shop/buy', { method: 'POST', body: { kind: 'coins', itemId: 'x' } })).ok, false);
   assert.equal((await p.api('/me', { method: 'PUT', body: { heroId: 'h_brujula' } })).ok, false, 'héroe no poseído');
   p.close();
+});
+
+test('cofres: la garantía de rareza siempre se cumple', async () => {
+  const { rollChest } = await import('../server/services/shop.js');
+  const { GAME_CONFIG } = await import('../shared/config.js');
+  const order = ['comun', 'rara', 'epica', 'legendaria'];
+  for (const chest of GAME_CONFIG.economy.chests) {
+    for (let i = 0; i < 400; i++) {
+      const cards = rollChest(chest);
+      assert.equal(cards.length, chest.size);
+      if (chest.guarantee) assert.ok(cards.some(c => order.indexOf(c.rarity) >= order.indexOf(chest.guarantee)), chest.id);
+    }
+  }
 });
 
 test('temporada: recompensas por puntos sin cobrar dos veces; multiplicadores de eventos', async () => {
@@ -82,7 +99,7 @@ test('temporada: recompensas por puntos sin cobrar dos veces; multiplicadores de
 
 test('persistencia: los datos sobreviven a reiniciar el servidor', async () => {
   const p = await env.player('Persistente');
-  await p.api('/shop/buy', { method: 'POST', body: { kind: 'card', itemId: 'c_loro' } });
+  await p.api('/shop/buy', { method: 'POST', body: { kind: 'card', itemId: 'c_tuerto' } });
   p.close();
   const srv2 = await startServer({ port: 0, databaseUrl: TEST_DB, quiet: true });
   const r = await fetch(`http://localhost:${srv2.port}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' },

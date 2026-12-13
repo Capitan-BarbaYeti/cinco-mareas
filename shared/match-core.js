@@ -32,9 +32,10 @@ export const EMOTES = ['happy', 'sad', 'angry'];
 export class Match {
   // players: [{ userId, username, avatar, heroId, cardBack, deck: [cardId] }] x2
   // hooks: { send(userId, event, payload), onEnd(match) -> Promise<rewardsByUser>, onClosed(match) }
-  constructor({ players, mode, hooks, cfg = GAME_CONFIG, id = randomUUID() }) {
+  constructor({ players, mode, hooks, cfg = GAME_CONFIG, id = randomUUID(), meta = null }) {
     this.id = id;
     this.mode = mode;
+    this.meta = meta;
     this.cfg = cfg;
     this.hooks = hooks;
     this.round = 0;
@@ -247,12 +248,13 @@ export class Match {
     for (const p of this.players) {
       const r = rewards[p.userId];
       this.hooks.send(p.userId, 'match:over', {
-        matchId: this.id, mode: this.mode, you: p.idx, winner, reason, rounds: this.round,
+        matchId: this.id, mode: this.mode, meta: this.meta, you: p.idx, winner, reason, rounds: this.round,
         result: winner === null ? 'draw' : winner === p.idx ? 'win' : 'loss',
         heroes: this.players.map(x => ({ name: x.username, heroId: x.heroId, hp: x.hp })),
         log: this.log,
         reward: r ? { coins: r.reward.coins, formula: r.reward.formula, multipliers: r.reward.multipliers,
-          rankPoints: r.reward.rankPoints, granted: r.granted, before: r.before, after: r.after, totalCoins: r.coins } : null,
+          rankPoints: r.reward.rankPoints, granted: r.granted, before: r.before, after: r.after, totalCoins: r.coins,
+          limitReached: r.reward.limitReached, remainingToday: r.reward.remainingToday } : null,
       });
     }
     this.hooks.onClosed?.(this);
