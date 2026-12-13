@@ -587,3 +587,5 @@ button.card:hover { transform: translateY(-4px); }
   .board .card .card-stats, .hand .card .card-stats { gap: 0; flex-wrap: nowrap; }
   .board { background-size: 72px !important; }
 }
+.auth-logo .px-art { width: 112px; height: 112px; margin: 0 auto; }
+.pack-art .px-art { aspect-ratio: 1; }
