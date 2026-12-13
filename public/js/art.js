@@ -351,9 +351,11 @@ export function artSvg(key, rarity = 'comun', { bg = true } = {}) {
 }
 
 // ---------- Pixel art (sprites PNG de 64×64 generados a partir de estas ilustraciones) ----------
-const PX_VERSION = 3;
+const PX_VERSION = 4;
+// Estilo de dibujo activo: 'vec' (vectorial estilizado) o 'raw' (entintado crudo, el anterior).
+const ART_SET = 'vec';
 const AVATAR_SPRITES = new Set(['skull', 'anchor', 'compass', 'ship', 'chest', 'hook', 'parrot', 'kraken']);
 export function artImg(key, { bg = true } = {}) {
   const name = !bg && AVATAR_SPRITES.has(key) ? key + '_av' : key;
-  return `<img class="px-art" src="/img/raw/${name}.webp?v=${PX_VERSION}" alt="" draggable="false" loading="lazy">`;
+  return `<img class="px-art" src="/img/${ART_SET}/${name}.webp?v=${PX_VERSION}" alt="" draggable="false" loading="lazy">`;
 }
