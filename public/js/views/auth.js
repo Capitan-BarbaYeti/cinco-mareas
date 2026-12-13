@@ -32,8 +32,7 @@ export function renderAuth(root, onDone) {
       finally { submit.disabled = false; submit.classList.remove('loading'); }
     },
   },
-    h('div.auth-logo', { html: artImg('ship', { bg: false }) }),
-    h('h1.title', 'Cinco Mareas'),
+    h('img.auth-logo-full', { src: '/img/logo-520.webp', srcset: '/img/logo-520.webp 520w, /img/logo-900.webp 900w', sizes: '(max-width: 600px) 90vw, 420px', alt: 'Cinco Mareas', draggable: 'false' }),
     h('p.tagline', 'Batallas de cartas piratas en cinco carriles. Prepara tu formación en secreto, revela y que hable el acero.'),
     h('label', 'Nombre de pirata', user), h('label', 'Contraseña', pass), err, submit, hint, toggle);
   // Botón «Entrar con Google» (solo si el servidor tiene configurado el Client ID)

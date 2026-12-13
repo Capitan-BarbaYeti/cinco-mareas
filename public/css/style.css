@@ -886,3 +886,7 @@ code.big { font-size: 1.3rem; background: rgba(0,0,0,.4); padding: .2rem .5rem; 
 @media (max-width: 1100px) { .rank-txt { display: none; } }
 @media (max-width: 760px) { .rank-badge { padding: 0; background: none; border: none; } .crew-act { grid-column: 1 / -1; grid-template-columns: auto 1fr; } }
 .oc-wrap [hidden] { display: none !important; }
+/* Logo oficial */
+.auth-logo-full { display: block; width: 100%; max-width: 420px; height: auto; margin: -.5rem auto .3rem; filter: drop-shadow(0 8px 18px rgba(0,0,0,.7)); }
+.brand-emblem { width: 34px; height: 34px; border-radius: 50%; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+.brand > span { font-family: var(--title); }

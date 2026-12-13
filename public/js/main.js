@@ -46,7 +46,7 @@ function buildShell() {
     Object.entries(ROUTES).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
       h('span.navicon', { html: artImg(r.icon, { bg: false }) }), h('span', r.label), k === 'mensajes' ? h('span.badge.nav-badge', { hidden: true }) : null)));
   const top = h('header.topbar',
-    h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artImg('anchor', { bg: false }) }), h('span', 'Cinco Mareas')),
+    h('a.brand', { href: '#/inicio' }, h('img.brand-emblem', { src: '/img/emblem-64.png', alt: '' }), h('span', 'Cinco Mareas')),
     nav,
     h('div.topinfo', conn, online, rankBox, musicButton(h),
       h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
