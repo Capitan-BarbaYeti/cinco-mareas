@@ -9,6 +9,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 export function createDb(connectionString = process.env.DATABASE_URL) {
   if (!connectionString) throw new Error('Falta la variable de entorno DATABASE_URL.');
+  // La contraseña puede ir aparte (DATABASE_PASSWORD) para no tener que editar la dirección a mano.
+  if (process.env.DATABASE_PASSWORD) {
+    const u = new URL(connectionString);
+    u.password = encodeURIComponent(process.env.DATABASE_PASSWORD);
+    connectionString = u.toString();
+  }
   const needsSsl = process.env.DATABASE_SSL === 'true' || /supabase\.(co|com)|render\.com|neon\.tech/.test(connectionString);
   const pool = new pg.Pool({
     connectionString,
