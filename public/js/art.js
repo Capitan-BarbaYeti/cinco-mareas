@@ -47,7 +47,21 @@ function scene(name, g) {
     out += `<path d="M8 34 q6-8 14-4 q4-7 12-3 q8 0 8 7 h-34z" fill="#fff" opacity=".75"/><path d="M60 18 q5-6 11-3 q4-5 10-1 q6 1 5 6 h-26z" fill="#fff" opacity=".6"/>`;
   if (s.bolt) out += `<path d="M8 22 q10-10 24-4 q10-8 22 0 q10-2 12 6 h-58z M70 14 q8-8 18-3 q8-6 18 0 q8 0 8 6 h-44z" fill="#2a323b" opacity=".85"/><path d="M104 18 L96 34 L102 34 L92 54" fill="none" stroke="#fff6a8" stroke-width="2.2" stroke-linejoin="bevel"/><path d="M104 18 L96 34 L102 34 L92 54" fill="none" stroke="#ffe76a" stroke-width="6" opacity=".25"/>`;
   if (s.sparkle) for (let i = 0; i < 9; i++) out += `<path d="M${(i * 29) % 110 + 5} ${(i * 17) % 60 + 6} l1.5 3 3 1.5 -3 1.5 -1.5 3 -1.5-3 -3-1.5 3-1.5z" fill="#ffe9a0" opacity=".85"/>`;
+  // isla lejana con palmera (día, atardecer, niebla)
+  if (name === 'day' || name === 'dusk' || name === 'fog') {
+    const isl = name === 'dusk' ? '#7a4a5a' : name === 'fog' ? '#8a9aa6' : '#3f8a6a';
+    out += `<path d="M2 78 Q10 66 22 68 Q30 64 38 78Z" fill="${isl}"/><path d="M20 68 Q19 58 22 50" stroke="${shade(isl, -.3)}" stroke-width="1.6" fill="none"/>`;
+    out += `<path d="M22 50 q-8 -2 -11 3 M22 50 q8 -3 11 2 M22 50 q-5 -6 -10 -5 M22 50 q5 -6 10 -4" stroke="${shade(isl, -.15)}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  }
+  // barco lejano
+  if (name === 'dusk' || name === 'night') out += `<path d="M98 74 h12 l-2 3 h-8z M104 74 v-10 M104 65 l5 5 h-5z" fill="${name === 'night' ? '#0b1328' : '#5a2f3a'}" stroke="${name === 'night' ? '#0b1328' : '#5a2f3a'}" stroke-width=".8"/>`;
+  // gaviotas
+  if (name === 'day' || name === 'dusk') out += `<path d="M44 22 q3 -3 6 0 q3 -3 6 0 M66 32 q2 -2 4 0 q2 -2 4 0" stroke="#2a2a2a" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
   out += `<path d="M0 78 Q15 72 30 77 T60 76 T90 77 T120 75 V120 H0Z" fill="${g.url('sea')}"/>`;
+  // reflejo del sol/luna en el agua
+  if (s.orb && !s.sparkle) out += `<path d="M84 81 h16 M86 85 h12 M88 89 h8 M90 93 h4" stroke="${s.orb}" stroke-width="1.6" opacity=".7" stroke-linecap="round"/>`;
+  // crestas de espuma
+  out += `<path d="M10 80 q4 -3 8 0 q-2 2 -5 1 M50 79 q4 -3 8 0 q-2 2 -5 1 M28 90 q4 -3 8 0" stroke="#fff" stroke-opacity=".75" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
   out += `<path d="M4 86 q6-3 12 0 M40 92 q7-3 14 0 M78 85 q6-3 12 0 M96 98 q7-3 14 0 M18 104 q6-3 12 0" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
   if (s.bubbles) for (let i = 0; i < 7; i++) out += `<circle cx="${(i * 31) % 110 + 6}" cy="${(i * 19) % 60 + 10}" r="${1 + (i % 3)}" fill="none" stroke="#bff3ff" stroke-opacity=".6"/>`;
   return out;
@@ -67,6 +81,14 @@ function pirate(o, g) {
   if (o.lapel !== false) s += `<path d="M44 84 L52 112 L58 98 Z M76 84 L68 112 L62 98Z" fill="${shade(coat, -.2)}" ${S(1.6)}/>`;
   if (o.buttons !== false) s += `<circle cx="51" cy="106" r="2" fill="#e2b34a" ${S(1)}/><circle cx="69" cy="106" r="2" fill="#e2b34a" ${S(1)}/>`;
   if (o.sash) s += `<path d="M30 112 Q60 100 92 112 L90 118 Q60 108 32 119Z" fill="${o.sash}" ${S(1.6)}/>`;
+  // ribete dorado en la casaca
+  if (o.goldTrim) s += `<path d="M44 84 L52 112 M76 84 L68 112" stroke="#f2c94c" stroke-width="2.2" fill="none"/>`;
+  // charreteras de capitán
+  if (o.epaulettes) s += `<path d="M24 98 q8 -10 20 -10 l2 6 q-12 2 -18 10z M96 98 q-8 -10 -20 -10 l-2 6 q12 2 18 10z" fill="#f2c94c" ${S(1.4)}/><path d="M28 102 l-2 6 M32 99 l-2 6 M92 102 l2 6 M88 99 l2 6" stroke="#c9961e" stroke-width="1.4"/>`;
+  // bandolera con hebilla
+  if (o.strap) s += `<path d="M40 88 L84 120" stroke="#5a3720" stroke-width="7"/><path d="M40 88 L84 120" stroke="#7a4f2c" stroke-width="3"/><rect x="58" y="99" width="8" height="8" rx="1" fill="#f2c94c" ${S(1.2)}/>`;
+  // cadena de oro
+  if (o.chain) s += `<path d="M50 88 Q60 100 70 88" fill="none" stroke="#f2c94c" stroke-width="2" stroke-dasharray="2 1.5"/><circle cx="60" cy="97" r="3" fill="#f2c94c" ${S(1)}/>`;
   // cuello
   s += `<path d="M52 76 L52 88 Q60 93 68 88 L68 76Z" fill="${shade(skin, -.18)}" ${S(1.8)}/>`;
   // pelo trasero
@@ -75,7 +97,16 @@ function pirate(o, g) {
   s += `<ellipse cx="38" cy="58" rx="5" ry="7" fill="${skin}" ${S(1.8)}/><ellipse cx="82" cy="58" rx="5" ry="7" fill="${skin}" ${S(1.8)}/>`;
   if (o.earring) s += `<circle cx="81" cy="66" r="2.6" fill="none" stroke="#f2c94c" stroke-width="1.8"/>`;
   // cabeza
-  s += `<path d="M38 50 Q38 30 60 30 Q82 30 82 50 L82 62 Q80 80 60 82 Q40 80 38 62Z" fill="${g.url('skin')}" ${S()}/>`;
+  const faces = {
+    oval: 'M38 50 Q38 30 60 30 Q82 30 82 50 L82 62 Q80 80 60 82 Q40 80 38 62Z',
+    square: 'M38 48 Q38 30 60 30 Q82 30 82 48 L82 66 Q80 80 66 82 L54 82 Q40 80 38 66Z',
+    round: 'M36 54 Q36 30 60 30 Q84 30 84 54 Q84 82 60 82 Q36 82 36 54Z',
+    long: 'M40 48 Q40 28 60 28 Q80 28 80 48 L80 66 Q78 86 60 88 Q42 86 40 66Z',
+  };
+  s += `<path d="${faces[o.face || 'oval']}" fill="${g.url('skin')}" ${S()}/>`;
+  // sombra lateral de la cara (volumen)
+  s += `<path d="M76 40 Q82 50 80 64 Q76 76 66 80 Q76 70 76 56Z" fill="${shade(skin, -.22)}" opacity=".55"/>`;
+  if (o.old) s += `<path d="M46 40 h10 M64 40 h10 M44 58 l-4 2 M76 58 l4 2 M43 61 l-3 3 M77 61 l3 3" stroke="${shade(skin, -.35)}" stroke-width="1.2" fill="none"/>`;
   if (o.cheeks !== false) s += `<ellipse cx="46" cy="66" rx="4" ry="2.5" fill="#e0675a" opacity=".35"/><ellipse cx="74" cy="66" rx="4" ry="2.5" fill="#e0675a" opacity=".35"/>`;
   if (o.scar) s += `<path d="M70 46 L76 62 M71 52 l4-1 M72 57 l4-1" stroke="#9c4a3a" stroke-width="1.6" fill="none"/>`;
   // barba
@@ -94,15 +125,16 @@ function pirate(o, g) {
   // bigote
   if (o.mustache !== false && o.beard) s += `<path d="M48 70 Q54 64 60 69 Q66 64 72 70 Q66 72 60 71 Q54 72 48 70Z" fill="${shade(o.beardColor || '#3a2414', -.1)}" ${S(1.4)}/>`;
   // nariz
-  s += `<path d="M58 56 Q56 64 60 66 Q63 66 63 63" fill="none" ${S(1.8)}/>`;
+  const noses = { normal: 'M58 56 Q56 64 60 66 Q63 66 63 63', hook: 'M58 52 Q66 58 62 66 Q58 67 57 64', round: 'M57 60 Q55 66 60 67 Q65 66 63 60', big: 'M57 54 Q52 66 60 68 Q67 67 64 60' };
+  s += `<path d="${noses[o.nose || 'normal']}" fill="${o.nose === 'round' || o.nose === 'big' ? shade(skin, -.08) : 'none'}" ${S(1.8)}/>`;
   // boca
   const mouths = { smile: 'M52 72 Q60 78 68 72', grin: 'M50 71 Q60 80 70 71 Q60 75 50 71Z', grim: 'M52 74 Q60 71 68 74', open: 'M54 72 Q60 80 66 72Z', smirk: 'M53 73 Q62 76 68 70' };
   const m = mouths[o.mouth || 'smile'];
   if (!o.beard || o.beard === 'goatee' || o.beard === 'stubble') s += `<path d="${m}" fill="${m.endsWith('Z') ? '#6a1d16' : 'none'}" ${S(1.8)}/>`;
-  if (o.mouth === 'grin' && (!o.beard || o.beard === 'goatee')) s += `<path d="M53 72.5 h14" stroke="#fff" stroke-width="1.6"/>`;
+  if (o.mouth === 'grin' && (!o.beard || o.beard === 'goatee' || o.beard === 'stubble')) s += `<path d="M53 72.5 h14" stroke="#fff" stroke-width="1.8"/>` + (o.goldTooth ? `<rect x="60" y="71.5" width="3" height="2.4" fill="#f2c94c"/>` : '');
   // ojos
   const eye = (x, closed) => closed ? `<path d="M${x - 4} 54 q4 3 8 0" fill="none" ${S(1.8)}/>`
-    : `<ellipse cx="${x}" cy="54" rx="4" ry="4.4" fill="#fff" ${S(1.4)}/><circle cx="${x + .6}" cy="54.6" r="2.3" fill="${o.eyes || '#3b2a1a'}"/><circle cx="${x + 1.3}" cy="53.4" r=".9" fill="#fff"/>`;
+    : `<ellipse cx="${x}" cy="54" rx="4.8" ry="4.6" fill="#fff" stroke="${OL}" stroke-width="1.1"/><circle cx="${x + .8}" cy="54.6" r="2.4" fill="${o.eyes || '#8a5a2c'}"/><circle cx="${x + .8}" cy="54.6" r=".9" fill="${OL}"/><circle cx="${x + 1.9}" cy="53.2" r="1.1" fill="#fff"/><path d="M${x - 4.8} 52.2 Q${x} 48.8 ${x + 4.8} 52.2" fill="none" stroke="${OL}" stroke-width="1.4"/>`;
   s += o.patch ? `<path d="M36 44 L84 58" ${S(1.6)} fill="none"/><path d="M45 49 q6-3 10 2 q-1 7 -6 7 q-5 -1 -4 -9Z" fill="${OL}"/>` + eye(70) : eye(50) + eye(70);
   // cejas
   const brow = o.brow || 'normal';
@@ -111,12 +143,13 @@ function pirate(o, g) {
   s += `<path d="${o.patch ? '' : bl[0]} ${bl[1]}" stroke="${bc}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
   // flequillo / pelo
   if (o.hair && !o.hat) s += `<path d="M38 50 Q40 28 60 28 Q80 28 82 50 Q74 38 60 40 Q48 38 38 50Z" fill="${o.hairColor || '#3a2414'}" ${S(1.8)}/>`;
+  if (o.hair) s += `<path d="M40 64 q-2 8 0 16 M80 64 q2 8 0 16" stroke="${shade(o.hairColor || '#3a2414', .3)}" stroke-width="1.2" fill="none"/>`;
   // sombreros
   const trim = o.trim || '#e2b34a';
   if (o.hat === 'tricorn') {
     s += `<path d="M24 44 Q30 20 60 14 Q90 20 96 44 Q84 34 60 36 Q36 34 24 44Z" fill="${g.url('hat')}" ${S()}/>`;
     s += `<path d="M24 44 Q36 34 60 36 Q84 34 96 44" fill="none" stroke="${trim}" stroke-width="2.4"/>`;
-    s += o.emblem === false ? '' : `<g transform="translate(60 26)"><circle r="5" fill="#f1ecdf" ${S(1.2)}/><circle cx="-1.8" cy="-.5" r="1.3" fill="${OL}"/><circle cx="1.8" cy="-.5" r="1.3" fill="${OL}"/><path d="M-4 6 l8-4 M4 6 l-8-4" stroke="#f1ecdf" stroke-width="1.6"/></g>`;
+    s += o.emblem === false ? '' : `<g transform="translate(60 25)"><path d="M-7 8 L7 2 M7 8 L-7 2" stroke="#f1ecdf" stroke-width="2.6" stroke-linecap="round"/><path d="M-6 -1 Q-6 -8 0 -8 Q6 -8 6 -1 Q6 3 3 4 L3 6 L-3 6 L-3 4 Q-6 3 -6 -1Z" fill="#f1ecdf" ${S(1.3)}/><rect x="-4" y="-3" width="3" height="3" fill="${OL}"/><rect x="1" y="-3" width="3" height="3" fill="${OL}"/></g>`;
   } else if (o.hat === 'bicorne') {
     s += `<path d="M18 40 Q40 10 60 12 Q80 10 102 40 Q80 30 60 32 Q40 30 18 40Z" fill="${g.url('hat')}" ${S()}/><path d="M22 38 Q40 28 60 30 Q80 28 98 38" fill="none" stroke="${trim}" stroke-width="2.4"/>`;
     s += `<path d="M84 18 q10-14 16-6 q-6 2 -10 10" fill="#d9342b" ${S(1.4)}/>`;
@@ -193,7 +226,7 @@ const subjects = {
     <path d="M47 34 Q42 74 47 112 M60 34 V112 M73 34 Q78 74 73 112" stroke="#5a3214" stroke-width="1.4" opacity=".7"/>
     <path d="M30 52 Q60 46 90 52 M28 94 Q60 100 92 94" stroke="#3e4247" stroke-width="6" fill="none"/>
     <ellipse cx="60" cy="34" rx="26" ry="6" fill="#8a5a2c" ${S(2)}/>
-    <rect x="44" y="64" width="32" height="16" rx="3" fill="#f1e4c6" ${S(1.6)}/><text x="60" y="76.5" font-size="11" font-weight="900" text-anchor="middle" fill="#a8261c" font-family="Georgia,serif">XXX</text>
+    <rect x="44" y="62" width="32" height="20" rx="3" fill="#f1e4c6" ${S(1.6)}/><path d="M53 66 Q53 61 60 61 Q67 61 67 66 Q67 70 64 71 L64 73 L56 73 L56 71 Q53 70 53 66Z" fill="#a8261c"/><rect x="55" y="64" width="3" height="3" fill="#f1e4c6"/><rect x="62" y="64" width="3" height="3" fill="#f1e4c6"/><path d="M50 79 L70 74 M70 79 L50 74" stroke="#a8261c" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M60 28 Q64 14 76 12" fill="none" ${S(2)}/><circle cx="78" cy="11" r="5" fill="#ffb347"/><circle cx="78" cy="11" r="2.5" fill="#fff3b0"/>
     <path d="M70 4 l2 4 M84 6 l-2 3 M86 14 l-4 0" stroke="#ffd166" stroke-width="1.6"/>`;
   },
@@ -223,29 +256,37 @@ const subjects = {
     <path d="M44 22 l4 -10 l4 8 l6 -10 l4 10 l6 -8 l2 10" fill="#ffd75e" ${S(1.4)}/>`;
   },
   ghostship: g => {
-    g.lin('hull', [[0, '#6f8796'], [1, '#2f3f4a']]);
-    g.lin('sail', [[0, '#e9f6ff', .95], [1, '#a9d4f2', .55]]);
-    return `<path d="M60 92 V14" ${S(3)}/><path d="M38 92 V30" ${S(2.4)}/><path d="M82 92 V30" ${S(2.4)}/>
-    <path d="M60 18 Q84 30 62 50 Q74 36 60 22Z M60 52 Q80 62 62 78 Q72 66 60 56Z" fill="${g.url('sail')}" ${S(1.6)}/>
-    <path d="M38 34 Q54 44 40 60Z M82 34 Q98 44 84 60Z" fill="${g.url('sail')}" ${S(1.6)}/>
-    <path d="M52 30 l4 4 M66 62 l3 3" stroke="#5a7a8c" stroke-width="2"/>
-    <path d="M12 88 L108 88 L96 108 L24 108Z" fill="${g.url('hull')}" ${S()}/>
-    <path d="M18 96 H102" stroke="#91aebe" stroke-width="1.6"/>
-    <circle cx="36" cy="100" r="3" fill="#9ff0ff"/><circle cx="52" cy="100" r="3" fill="#9ff0ff"/><circle cx="68" cy="100" r="3" fill="#9ff0ff"/><circle cx="84" cy="100" r="3" fill="#9ff0ff"/>
-    <path d="M60 14 h14 l-4 4 l4 4 h-14z" fill="#1f2a30" ${S(1.2)}/><circle cx="66" cy="18" r="1.6" fill="#e9f6ff"/>
-    <path d="M6 112 Q26 104 46 112 Q66 120 86 110 Q102 104 116 112" fill="none" stroke="#9ff0ff" stroke-width="2" opacity=".7"/>`;
+    g.lin('hull', [[0, '#7d97a8'], [1, '#2a3944']]);
+    g.lin('sail', [[0, '#f2fbff', .95], [1, '#9fcbe8', .7]]);
+    g.rad('glow', [[0, '#9ff0ff', .55], [1, '#9ff0ff', 0]], .5, .55, .55);
+    const sail = (x, y, w, h) => `<path d="M${x} ${y} Q${x + w / 2} ${y + 3} ${x + w} ${y} Q${x + w + 3} ${y + h / 2} ${x + w} ${y + h} L${x + w * .8} ${y + h - 3} L${x + w * .6} ${y + h} L${x + w * .35} ${y + h - 4} L${x + w * .15} ${y + h} L${x} ${y + h} Q${x + 3} ${y + h / 2} ${x} ${y}Z" fill="${g.url('sail')}" ${S(1.6)}/>`;
+    return `<ellipse cx="60" cy="70" rx="56" ry="44" fill="${g.url('glow')}"/>
+    <path d="M60 92 V10 M34 92 V26 M86 92 V26" ${S(3)}/><path d="M48 18 H72 M24 34 H44 M76 34 H96 M46 50 H74" ${S(2.2)}/>
+    ${sail(48, 19, 24, 26)}${sail(24, 35, 20, 22)}${sail(76, 35, 20, 22)}${sail(46, 51, 28, 22)}
+    <path d="M60 10 h16 l-4 5 l4 5 h-16z" fill="#1f2a30" ${S(1.2)}/><circle cx="67" cy="15" r="2" fill="#e9f6ff"/>
+    <path d="M8 86 L112 86 L100 108 L20 108Z" fill="${g.url('hull')}" ${S()}/>
+    <path d="M14 94 H106 M18 101 H102" stroke="#9cb8c8" stroke-width="1.4" opacity=".8"/>
+    <path d="M100 86 Q114 78 116 70" fill="none" ${S(2.4)}/>
+    ${[30, 46, 62, 78, 94].map(x => `<rect x="${x - 3}" y="95" width="6" height="5" rx="1" fill="#b8f6ff" ${S(1)}/>`).join('')}
+    <path d="M4 112 Q24 104 44 112 Q64 120 84 110 Q102 104 118 112" fill="none" stroke="#9ff0ff" stroke-width="2.4" opacity=".8"/>`;
   },
   leviathan: g => {
-    g.lin('lev', [[0, '#3fa2e8'], [1, '#0f3c75']]);
-    return `<path d="M-4 92 Q14 54 36 74 Q52 90 66 62 Q78 38 98 46 Q118 54 110 74 Q100 90 84 84 Q70 112 42 100 Q18 90 -4 104Z" fill="${g.url('lev')}" ${S()}/>
-    <path d="M36 74 l6 -12 l6 12 M56 74 l6 -12 l6 10 M76 50 l6 -10 l4 10" fill="#8fd3ff" ${S(1.6)}/>
-    <path d="M10 92 Q30 84 44 96 Q60 106 80 86" fill="none" stroke="#bfe7ff" stroke-width="2" opacity=".6"/>
-    <path d="M96 62 q6 -3 9 1" fill="none" ${S(2)}/><path d="M104 70 q-6 4 -12 2" fill="none" ${S(1.6)}/>
-    <text x="96" y="30" font-size="12" font-weight="900" fill="#e8f6ff" font-family="Georgia,serif">z</text><text x="106" y="20" font-size="9" font-weight="900" fill="#e8f6ff" font-family="Georgia,serif">z</text>`;
+    g.lin('lev', [[0, '#4fb3f0'], [1, '#123f7a']]);
+    g.lin('belly', [[0, '#bfe9ff'], [1, '#7cc4e8']]);
+    return `<path d="M30 0 L44 0 L70 80 L52 80Z M70 0 L80 0 L96 70 L84 70Z" fill="#bff3ff" opacity=".12"/>
+    <path d="M-6 104 Q10 80 26 90 Q40 98 50 84 Q58 70 54 54 Q52 38 66 30 Q84 22 100 34 Q114 46 110 62 Q106 76 92 78 Q80 80 76 92 Q70 112 46 112 Q22 112 -6 118Z" fill="${g.url('lev')}" ${S()}/>
+    <path d="M60 60 Q64 82 52 98 Q40 108 20 104 Q40 100 46 88 Q54 74 54 60Z" fill="${g.url('belly')}" opacity=".85"/>
+    <path d="M60 34 l4 -12 l5 10 M72 28 l5 -12 l4 12 M84 28 l6 -10 l2 12" fill="#8fd3ff" ${S(1.6)}/>
+    <path d="M24 90 l-6 -10 l10 4 M40 96 l-4 -12 l10 6" fill="#8fd3ff" ${S(1.4)}/>
+    <path d="M78 46 q6 4 12 0" fill="none" ${S(2.4)}/><path d="M80 44 l-1 -3 M85 45 v-3 M89 44 l1 -3" ${S(1.2)}/>
+    <path d="M94 64 Q102 66 108 60" fill="none" ${S(2)}/><path d="M96 64 l2 4 l2 -3 l2 4 l2 -4" fill="#fff" ${S(1)}/>
+    <circle cx="104" cy="50" r="2" fill="${OL}"/>
+    <path d="M100 18 q4 -4 8 0 q-4 0 -8 6 M110 8 q3 -3 6 0 q-3 0 -6 4" stroke="#e8f6ff" stroke-width="1.8" fill="none"/>
+    <circle cx="66" cy="20" r="2" fill="none" stroke="#bff3ff"/><circle cx="72" cy="12" r="1.4" fill="none" stroke="#bff3ff"/>`;
   },
   cannon: g => {
     g.lin('iron', [[0, '#6b737c'], [1, '#22272c']]);
-    return `${pirate({ skin: '#d9a07a', coat: '#3c5a7a', hat: 'bandana', hatColor: '#c0392b', hair: true, hairColor: '#2a1a0e', beard: null, mouth: 'grin', brow: 'angry', earring: true }, g)}
+    return `${pirate({ skin: '#d9a07a', coat: '#3c5a7a', hat: 'bandana', hatColor: '#c0392b', hair: true, hairColor: '#2a1a0e', beard: null, mouth: 'grin', brow: 'angry', earring: true, goldTooth: true, strap: true }, g)}
     <g transform="translate(0 6)"><path d="M58 96 L112 72 L116 86 L64 108Z" fill="${g.url('iron')}" ${S()}/>
     <ellipse cx="114" cy="79" rx="4" ry="7.5" fill="#0d0f11" ${S(1.6)}/><path d="M70 100 L104 85" stroke="#9aa3ab" stroke-width="1.6" opacity=".7"/>
     <circle cx="70" cy="108" r="10" fill="#7a4a22" ${S(2)}/><circle cx="70" cy="108" r="3" fill="${OL}"/></g>
@@ -259,29 +300,29 @@ const subjects = {
 
 // ---------- recetas de cada ilustración ----------
 const ART = {
-  cutlass:   { scene: 'day', draw: g => pirate({ skin: '#eabf96', coat: '#a3322a', hat: 'bandana', hatColor: '#2f6bd1', hair: true, hairColor: '#8a4b1f', beard: null, mouth: 'grin', brow: 'raised' }, g) + props.cutlass(g) },
+  cutlass:   { scene: 'day', draw: g => pirate({ skin: '#eabf96', coat: '#a3322a', hat: 'bandana', hatColor: '#2f6bd1', hair: true, hairColor: '#8a4b1f', beard: null, mouth: 'grin', brow: 'raised', face: 'round', nose: 'round', strap: true, goldTooth: true }, g) + props.cutlass(g) },
   parrot:    { scene: 'day', draw: g => subjects.parrot(g) },
   monkey:    { scene: 'dusk', draw: g => subjects.monkey(g) },
-  sailor:    { scene: 'day', draw: g => pirate({ skin: '#f0c49c', coat: '#f4f1e8', shirt: '#2a4d8f', hat: 'cap', hatColor: '#24427a', beard: 'stubble', beardColor: '#6b4a2c', mouth: 'smile', sash: '#2a4d8f', buttons: false }, g) + `<path d="M30 108 h60 M28 114 h64" stroke="#2a4d8f" stroke-width="3"/>` },
+  sailor:    { scene: 'day', draw: g => pirate({ skin: '#f0c49c', coat: '#f4f1e8', shirt: '#2a4d8f', hat: 'cap', hatColor: '#24427a', beard: 'stubble', beardColor: '#6b4a2c', mouth: 'grin', sash: '#2a4d8f', buttons: false, face: 'square', nose: 'round' }, g) + `<path d="M30 108 h60 M28 114 h64" stroke="#2a4d8f" stroke-width="3"/>` },
   cannon:    { scene: 'dusk', draw: g => subjects.cannon(g) },
-  eyepatch:  { scene: 'storm', draw: g => pirate({ skin: '#d29a72', coat: '#2b2b2b', hat: 'tricorn', patch: true, beard: 'full', beardColor: '#1c1410', mouth: 'grim', brow: 'angry', scar: true, earring: true }, g) + props.hook(g) },
-  ladle:     { scene: 'dusk', draw: g => pirate({ skin: '#f0b994', coat: '#e9e2d0', shirt: '#c92a2a', hat: 'chef', beard: 'full', beardColor: '#b0aaa0', mustache: true, mouth: 'smile', buttons: false }, g) + props.ladle(g) },
+  eyepatch:  { scene: 'storm', draw: g => pirate({ skin: '#d29a72', coat: '#2b2b2b', hat: 'tricorn', patch: true, beard: 'full', beardColor: '#1c1410', mouth: 'grim', brow: 'angry', scar: true, earring: true, face: 'square', nose: 'hook', strap: true, chain: true, coat: '#3a3a46' }, g) + props.hook(g) },
+  ladle:     { scene: 'dusk', draw: g => pirate({ skin: '#f0b994', coat: '#e9e2d0', shirt: '#c92a2a', hat: 'chef', beard: 'full', beardColor: '#b0aaa0', mustache: true, mouth: 'smile', buttons: false, face: 'round', nose: 'big', old: true }, g) + props.ladle(g) },
   crab:      { scene: 'day', draw: g => subjects.crab(g) },
-  bandage:   { scene: 'day', draw: g => pirate({ skin: '#c98d65', coat: '#5c7a5a', hat: 'nurse', hair: true, hairColor: '#2a1a0e', beard: null, mouth: 'smirk', brow: 'raised', eyes: '#2f6b4a', earring: true }, g) + props.saw(g) },
-  whistle:   { scene: 'storm', draw: g => pirate({ skin: '#b97a52', coat: '#3a3f4a', hat: 'tricorn', hatColor: '#2b2b2b', emblem: false, beard: 'braids', beardColor: '#6e6e6e', mouth: 'grim', brow: 'angry', scar: false }, g) + props.whistle(g) },
-  harpoon:   { scene: 'night', draw: g => pirate({ skin: '#ecc7a4', coat: '#3f5f7f', hat: 'hood', hatColor: '#4f6f8f', beard: 'full', beardColor: '#c9a46a', mouth: 'grim', brow: 'normal', eyes: '#3a6d9c' }, g) + props.harpoon(g) },
+  bandage:   { scene: 'day', draw: g => pirate({ skin: '#c98d65', coat: '#5c7a5a', hat: 'nurse', hair: true, hairColor: '#2a1a0e', beard: null, mouth: 'smirk', brow: 'raised', eyes: '#2f6b4a', earring: true, face: 'long' }, g) + props.saw(g) },
+  whistle:   { scene: 'storm', draw: g => pirate({ skin: '#b97a52', coat: '#3a3f4a', hat: 'tricorn', hatColor: '#2b2b2b', emblem: false, beard: 'braids', beardColor: '#8e8e8e', mouth: 'grim', brow: 'angry', scar: false, face: 'square', nose: 'big', old: true, strap: true, coat: '#4a5160' }, g) + props.whistle(g) },
+  harpoon:   { scene: 'night', draw: g => pirate({ skin: '#ecc7a4', coat: '#3f5f7f', hat: 'hood', hatColor: '#4f6f8f', beard: 'full', beardColor: '#c9a46a', mouth: 'grim', brow: 'normal', eyes: '#3a6d9c', face: 'long', nose: 'hook', strap: true }, g) + props.harpoon(g) },
   barrel:    { scene: 'dusk', draw: g => subjects.barrel(g) },
   fog:       { scene: 'fog', draw: g => subjects.fog(g) },
   siren:     { scene: 'deep', draw: g => subjects.siren(g) },
   kraken:    { scene: 'deep', draw: g => subjects.kraken(g) },
-  storm:     { scene: 'storm', draw: g => pirate({ skin: '#e6b48c', coat: '#1b2a4a', hat: 'bicorne', hatColor: '#141c30', hair: true, hairColor: '#b8322a', beard: null, mouth: 'smirk', brow: 'angry', eyes: '#2a6ab0', earring: true, sash: '#e2b34a' }, g) + props.spyglass(g) },
+  storm:     { scene: 'storm', draw: g => pirate({ skin: '#e6b48c', coat: '#1b2a4a', hat: 'bicorne', hatColor: '#141c30', hair: true, hairColor: '#b8322a', beard: null, mouth: 'smirk', brow: 'angry', eyes: '#2a6ab0', earring: true, sash: '#e2b34a', face: 'long', epaulettes: true, goldTrim: true, coat: '#24386a' }, g) + props.spyglass(g) },
   ghostship: { scene: 'night', draw: g => subjects.ghostship(g) },
   leviathan: { scene: 'deep', draw: g => subjects.leviathan(g) },
   // Héroes
-  hero_iron:    { scene: 'storm', draw: g => pirate({ skin: '#dcae86', coat: '#4a5560', hat: 'tricorn', beard: 'long', beardColor: '#8d99a6', mouth: 'grim', brow: 'angry', scar: true }, g) },
-  hero_red:     { scene: 'dusk', draw: g => pirate({ skin: '#f0c39d', coat: '#8c1f1a', hat: 'tricorn', hatColor: '#b8322a', trim: '#f2d27a', hair: true, hairColor: '#7a1f19', beard: null, mouth: 'smirk', brow: 'raised', eyes: '#2f6b4a', earring: true, sash: '#2b2b2b' }, g) },
-  hero_anchor:  { scene: 'day', draw: g => pirate({ skin: '#c99a72', coat: '#2f6f73', hat: 'cap', hatColor: '#1f4f53', beard: 'full', beardColor: '#e9e4da', mouth: 'smile', brow: 'normal' }, g) + `<path d="M100 120 V64 M90 74 H110 M86 104 Q100 122 114 104" stroke="#3e4247" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="100" cy="60" r="5" fill="none" stroke="#3e4247" stroke-width="3"/>` },
-  hero_compass: { scene: 'night', draw: g => pirate({ skin: '#ecc5a5', coat: '#4b2f8a', hat: 'bicorne', hatColor: '#2f1d5a', trim: '#c9a227', hair: true, hairColor: '#e7c46a', beard: null, mouth: 'smile', brow: 'raised', eyes: '#5b3a8c', earring: true }, g) + `<circle cx="100" cy="100" r="12" fill="#f8f0d8" ${S(2)}/><path d="M100 90 l3 10 l-3 10 l-3 -10z" fill="#c92a2a"/>` },
+  hero_iron:    { scene: 'storm', draw: g => pirate({ skin: '#dcae86', coat: '#4a5560', hat: 'tricorn', beard: 'long', beardColor: '#a4afbb', mouth: 'grim', brow: 'angry', scar: true, face: 'square', nose: 'hook', old: true, epaulettes: true, goldTrim: true, chain: true, coat: '#56626e' }, g) },
+  hero_red:     { scene: 'dusk', draw: g => pirate({ skin: '#f0c39d', coat: '#8c1f1a', hat: 'tricorn', hatColor: '#b8322a', trim: '#f2d27a', hair: true, hairColor: '#7a1f19', beard: null, mouth: 'smirk', brow: 'raised', eyes: '#2f6b4a', earring: true, sash: '#2b2b2b', goldTrim: true, chain: true }, g) },
+  hero_anchor:  { scene: 'day', draw: g => pirate({ skin: '#c99a72', coat: '#2f6f73', hat: 'cap', hatColor: '#1f4f53', beard: 'full', beardColor: '#e9e4da', mouth: 'smile', brow: 'normal', face: 'round', nose: 'big', old: true, strap: true }, g) + `<path d="M100 120 V64 M90 74 H110 M86 104 Q100 122 114 104" stroke="#3e4247" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="100" cy="60" r="5" fill="none" stroke="#3e4247" stroke-width="3"/>` },
+  hero_compass: { scene: 'night', draw: g => pirate({ skin: '#ecc5a5', coat: '#4b2f8a', hat: 'bicorne', hatColor: '#2f1d5a', trim: '#c9a227', hair: true, hairColor: '#e7c46a', beard: null, mouth: 'smile', brow: 'raised', eyes: '#5b3a8c', earring: true, face: 'long', goldTrim: true, chain: true }, g) + `<circle cx="100" cy="100" r="12" fill="#f8f0d8" ${S(2)}/><path d="M100 90 l3 10 l-3 10 l-3 -10z" fill="#c92a2a"/>` },
   // Avatares (sin fondo de escena)
   skull: { draw: () => `<path d="M30 56 Q30 22 60 22 Q90 22 90 56 Q90 72 78 78 L78 92 L42 92 L42 78 Q30 72 30 56Z" fill="#f1ecdf" ${S()}/><circle cx="47" cy="56" r="9" fill="${OL}"/><circle cx="73" cy="56" r="9" fill="${OL}"/><path d="M60 66 l-5 10 h10Z" fill="${OL}"/><path d="M50 84 v8 M60 84 v8 M70 84 v8" ${S(2)}/><path d="M18 104 L102 112 M102 104 L18 112" stroke="#f1ecdf" stroke-width="7" stroke-linecap="round"/>` },
   anchor: { draw: () => `<circle cx="60" cy="24" r="9" fill="none" stroke="#e2b34a" stroke-width="7"/><path d="M60 33 V100 M40 46 H80 M24 74 Q34 104 60 102 Q86 104 96 74" stroke="#e2b34a" stroke-width="8" fill="none" stroke-linecap="round"/>` },
@@ -297,7 +338,8 @@ export function artSvg(key, rarity = 'comun', { bg = true } = {}) {
   const recipe = ART[key] || ART.skull;
   const g = makeDefs('a' + (++uid) + '_');
   let body = '';
-  if (bg && recipe.scene) body += scene(rarity === 'legendaria' && recipe.scene !== 'deep' ? 'gold' : recipe.scene, g);
+  if (bg && recipe.scene) body += scene(recipe.scene, g);
+  if (bg && recipe.scene && rarity === 'legendaria') for (let i = 0; i < 8; i++) body += `<path d="M${(i * 31) % 108 + 6} ${(i * 19) % 50 + 6} l1.6 3.2 3.2 1.6 -3.2 1.6 -1.6 3.2 -1.6-3.2 -3.2-1.6 3.2-1.6z" fill="#ffe27a" opacity=".9"/>`;
   body += recipe.draw(g);
   if (bg && recipe.scene) {
     // viñeta suave y brillo de rareza
@@ -306,4 +348,12 @@ export function artSvg(key, rarity = 'comun', { bg = true } = {}) {
     if (rarity === 'epica' || rarity === 'legendaria') body += `<rect x="1.5" y="1.5" width="117" height="117" fill="none" stroke="${FRAME[rarity]}" stroke-opacity=".7" stroke-width="3"/>`;
   }
   return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><defs>${g.d.join('')}</defs>${body}</svg>`;
+}
+
+// ---------- Pixel art (sprites PNG de 64×64 generados a partir de estas ilustraciones) ----------
+const PX_VERSION = 1;
+const AVATAR_SPRITES = new Set(['skull', 'anchor', 'compass', 'ship', 'chest', 'hook', 'parrot', 'kraken']);
+export function artImg(key, { bg = true } = {}) {
+  const name = !bg && AVATAR_SPRITES.has(key) ? key + '_av' : key;
+  return `<img class="px-art" src="/img/px/${name}.png?v=${PX_VERSION}" alt="" draggable="false" loading="lazy">`;
 }

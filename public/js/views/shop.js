@@ -1,6 +1,6 @@
 import { store, h, clear, api, toast, cardEl, confirmBox, modal, busy, refreshMe, heroArt } from '../core.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, RARITY_LABEL } from '/shared/cards.js';
-import { artSvg } from '../art.js';
+import { artImg } from '../art.js';
 
 export async function renderShop(root) {
   let shop = (await api('/shop')).shop;
@@ -32,7 +32,7 @@ export async function renderShop(root) {
     const odds = Object.entries(shop.pack.odds).map(([r, p]) => `${RARITY_LABEL[r]} ${Math.round(p * 100)} %`).join(' · ');
     body.append(
       h('section.panel.pack-offer',
-        h('div.pack-art', { html: artSvg('chest', 'legendaria') }),
+        h('div.pack-art', { html: artImg('chest', { bg: false }) }),
         h('div', h('h2', shop.pack.name), h('p', `${shop.pack.size} cartas al azar.`), h('p.muted.small', `Probabilidad por carta: ${odds}`),
           h('button.btn.gold.big', { onclick: e => buy(e.target, 'pack', 'pack_basic', shop.pack.name, shop.pack.price) }, `Abrir por ${shop.pack.price} ●`))),
       h('h2', 'Héroes'),

@@ -1,7 +1,7 @@
 // Arranque de la aplicación de una sola página (los menús cambian sin recargar).
 import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs } from './core.js';
 import { HEROES, HERO_BY_ID, COSMETICS } from '/shared/cards.js';
-import { artSvg } from './art.js';
+import { artImg } from './art.js';
 import { renderAuth } from './views/auth.js';
 import { renderHome } from './views/home.js';
 import { renderPlay } from './views/play.js';
@@ -34,9 +34,9 @@ function buildShell() {
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
     Object.entries(ROUTES).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
-      h('span.navicon', { html: artSvg(r.icon, 'comun', { bg: false }) }), h('span', r.label))));
+      h('span.navicon', { html: artImg(r.icon, { bg: false }) }), h('span', r.label))));
   const top = h('header.topbar',
-    h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artSvg('anchor', 'comun', { bg: false }) }), h('span', 'Cinco Mareas')),
+    h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artImg('anchor', { bg: false }) }), h('span', 'Cinco Mareas')),
     nav,
     h('div.topinfo', conn, online,
       h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
@@ -73,7 +73,7 @@ async function openProfile() {
     h('h3', 'Nombre de pirata'), nameIn, p.google ? h('p.small.muted', `Entras con Google (${p.email}). Tu correo no lo ve nadie.`) : null,
     h('h3', 'Avatar'), pick(store.me.avatars.map(a => ({ value: a })), 'avatar', a => avatarEl(a.value, 44)),
     h('h3', 'Héroe'), pick(HEROES.map(x => ({ value: x.id, locked: !owned.has(x.id), title: owned.has(x.id) ? x.name : `${x.name} (en la tienda)` })), 'heroId',
-      x => h('div.pick-hero', { html: artSvg(HERO_BY_ID[x.value].art, 'comun', { bg: false }) })),
+      x => h('div.pick-hero', { html: artImg(HERO_BY_ID[x.value].art) })),
     h('h3', 'Dorso de carta'), pick(COSMETICS.map(x => ({ value: x.id, locked: !owned.has(x.id), title: x.name })), 'cardBack',
       x => h('div.cardback.back-' + COSMETICS.find(c => c.id === x.value).style)),
     h('label.check', animToggle, ' Animaciones de combate'),

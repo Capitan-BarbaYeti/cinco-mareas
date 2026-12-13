@@ -1,5 +1,5 @@
 import { h, clear, api, setToken } from '../core.js';
-import { artSvg } from '../art.js';
+import { artImg } from '../art.js';
 
 export function renderAuth(root, onDone) {
   let mode = 'login';
@@ -31,7 +31,7 @@ export function renderAuth(root, onDone) {
       finally { submit.disabled = false; submit.classList.remove('loading'); }
     },
   },
-    h('div.auth-logo', { html: artSvg('ship', 'comun', { bg: false }) }),
+    h('div.auth-logo', { html: artImg('ship', { bg: false }) }),
     h('h1.title', 'Cinco Mareas'),
     h('p.tagline', 'Batallas de cartas piratas en cinco carriles. Prepara tu formación en secreto, revela y que hable el acero.'),
     h('label', 'Nombre de pirata', user), h('label', 'Contraseña', pass), err, submit, hint, toggle);

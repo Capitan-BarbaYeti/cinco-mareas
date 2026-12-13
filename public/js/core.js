@@ -1,6 +1,6 @@
 // Núcleo del cliente: API REST, socket en tiempo real, estado global y utilidades de interfaz.
 import { CARD_BY_ID, HERO_BY_ID, RARITY_LABEL, abilityText } from '/shared/cards.js';
-import { artSvg } from './art.js';
+import { artImg } from './art.js';
 
 // ---------- Estado global ----------
 export const store = {
@@ -187,7 +187,7 @@ export function cardEl(cardId, { qty, locked, stats, onClick, compact, selected,
     { onclick: onClick, type: onClick ? 'button' : undefined, 'aria-label': `${c.name}, ataque ${atk}, vida ${hp}${c.bff ? ', BFF' : ''}` },
     h('div.card-cost', { title: 'Coste de energía' }, String(c.cost)),
     c.bff ? h('div.card-bff', { title: 'BFF: puede compartir carril' }, 'BFF') : null,
-    h('div.card-art', { html: artSvg(c.art, c.rarity) }),
+    h('div.card-art', { html: artImg(c.art) }),
     h('div.card-name', c.name),
     compact ? null : h('div.card-text', c.abilities.length ? c.abilities.map(a => abilityText(a)).join(' ') : c.desc),
     h('div.card-stats',
@@ -214,10 +214,10 @@ export function cardDetail(cardId, extra) {
 
 export function heroArt(heroId) {
   const hero = HERO_BY_ID[heroId] || HERO_BY_ID.h_barbaferro;
-  return h('div.hero-art', { style: { '--hero': hero.color }, html: artSvg(hero.art, 'comun', { bg: false }) });
+  return h('div.hero-art', { style: { '--hero': hero.color }, html: artImg(hero.art) });
 }
 export function avatarEl(key, size = 40) {
-  return h('div.avatar', { style: { width: size + 'px', height: size + 'px' }, html: artSvg(key, 'comun', { bg: false }) });
+  return h('div.avatar', { style: { width: size + 'px', height: size + 'px' }, html: artImg(key, { bg: false }) });
 }
 
 export const prefs = {
