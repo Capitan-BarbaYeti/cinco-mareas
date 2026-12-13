@@ -50,9 +50,9 @@ export async function loginWithGoogle(db, credential) {
   if (!g) throw new HttpError(401, 'No se pudo comprobar tu cuenta de Google. Inténtalo de nuevo.');
   let u = await db.one('SELECT id, suspended_until, suspend_reason FROM users WHERE google_sub = $1', [g.sub]);
   if (!u) {
-    const base = (g.email.split('@')[0] || g.name).replace(/[^A-Za-z0-9_]/g, '').slice(0, 13) || 'Pirata';
+    const base = (g.email.split('@')[0] || g.name).replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) || 'Pirata';
     const id = await db.tx(async t => {
-      let name = base.length >= 3 ? base : (base + 'Pirata').slice(0, 13);
+      let name = base.length >= 3 ? base : (base + 'Pirata').slice(0, 16);
       for (let i = 0; await t.one('SELECT 1 FROM users WHERE username_lc = $1', [name.toLowerCase()]); i++) {
         name = base.slice(0, 12) + String(Math.floor(Math.random() * 9000) + 1000).slice(0, 4);
         if (i > 20) throw new HttpError(500, 'No se pudo crear el nombre de pirata.');

@@ -423,3 +423,5 @@ label.inline { display: inline-flex; align-items: center; gap: .3rem; font-weigh
 .google-box .or::before, .google-box .or::after { content: ''; flex: 1; height: 1px; background: #6b4a2c; }
 .center-screen.auth { align-content: center; gap: .6rem; }
 .legal { text-align: center; }
+
+.navlink[hidden] { display: none !important; }

@@ -33,7 +33,7 @@ function buildShell() {
   const avatarBox = h('span');
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
-    Object.entries(ROUTES).filter(([, r]) => !r.adminOnly || store.me?.profile?.isAdmin).map(([k, r]) => h('a.navlink', { href: '#/' + k, 'data-route': k },
+    Object.entries(ROUTES).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
       h('span.navicon', { html: artSvg(r.icon, 'comun', { bg: false }) }), h('span', r.label))));
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artSvg('anchor', 'comun', { bg: false }) }), h('span', 'Cinco Mareas')),
@@ -48,6 +48,7 @@ function buildShell() {
     coins.textContent = store.me.profile.coins;
     clear(avatarBox).append(avatarEl(store.me.profile.avatar, 32));
     nameBox.textContent = store.me.profile.username;
+    nav.querySelectorAll('.admin-only').forEach(a => { a.hidden = !store.me.profile.isAdmin; });
   };
   const updOnline = () => { online.textContent = store.online != null ? `${store.online} en línea` : ''; };
   on('me', upd); on('online', updOnline);
