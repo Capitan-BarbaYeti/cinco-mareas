@@ -25,6 +25,16 @@ export async function startBotMatch(crewId) {
   const hooks = {
     send: (userId, ev, payload) => {
       if (userId === 'me') { setTimeout(() => emitLocal(ev, payload), 0); return; }
+      // El bot a veces contesta a los emotes, y a veces provoca él.
+      if (ev === 'match:emote' && payload.side === 0 && Math.random() < .6) {
+        const pick = ['happy', 'sad', 'angry'][Math.floor(Math.random() * 3)];
+        setTimeout(() => match.phase !== 'over' && match.emote('bot', pick), 900 + Math.random() * 900);
+      }
+      if (ev === 'match:combat' && Math.random() < .3) {
+        const hp = payload.heroHp, me = 1; // índice del bot
+        const pick = hp[me] < hp[1 - me] ? 'angry' : 'happy';
+        setTimeout(() => match.phase !== 'over' && match.emote('bot', pick), 2500 + Math.random() * 2000);
+      }
       // El bot "piensa" un momento y confirma su formación.
       if (ev === 'match:state' && payload.phase === 'prep' && !payload.me.confirmed) {
         const round = payload.round;
@@ -62,6 +72,7 @@ export function offlineRequest(ev, data) {
   if (ev === 'match:state') return { ok: true, state: m.viewFor('me') };
   if (ev === 'match:confirm') return m.confirm('me', data.placements);
   if (ev === 'match:surrender') { m.surrender('me'); return { ok: true }; }
+  if (ev === 'match:emote') return m.emote('me', data.emote);
   return { ok: false, error: 'Acción no disponible sin conexión.' };
 }
 export const currentCrewId = () => current?.crewId;

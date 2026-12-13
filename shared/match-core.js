@@ -24,8 +24,10 @@ function shuffle(arr) {
 
 // Datos públicos de una unidad (lo que se ve en el tablero).
 function publicUnit(u) {
-  return { uid: u.uid, cardId: u.cardId, atk: u.atk, hp: u.hp, maxHp: u.maxHp, bff: u.bff };
+  return { uid: u.uid, cardId: u.cardId, atk: u.atk, hp: u.hp, maxHp: u.maxHp, bff: u.bff, poison: u.poison || 0, revived: !!u.revived };
 }
+
+export const EMOTES = ['happy', 'sad', 'angry'];
 
 export class Match {
   // players: [{ userId, username, avatar, heroId, cardBack, deck: [cardId] }] x2
@@ -149,7 +151,7 @@ export class Match {
       p.hand = p.hand.filter(c => !placed.has(c.uid));
     }
     const revealed = this.players.map(p => p.pending.lanes.map(l => l.map(u => ({ ...publicUnit(u), isNew: !!u.isNew }))));
-    const { sides, events } = resolveCombat(this.players.map(p => ({ heroHp: p.hp, lanes: p.pending.lanes })), this.cfg);
+    const { sides, events } = resolveCombat(this.players.map(p => ({ heroHp: p.hp, maxHp: p.maxHp, lanes: p.pending.lanes })), this.cfg);
     this.players.forEach((p, i) => { p.hp = sides[i].heroHp; p.board = sides[i].lanes; p.pending = null; });
     const outcome = checkOutcome(this.players.map(p => p.hp), round, this.cfg);
     const summary = {
@@ -174,6 +176,18 @@ export class Match {
       const animMs = Math.min(18000, this.cfg.timers.revealSeconds * 1000 + events.length * 380);
       this.later(animMs, () => this.startPrep());
     }
+  }
+
+  // Emotes: solo tres caras permitidas y como mucho uno cada 2 segundos por jugador.
+  emote(userId, key, now = Date.now()) {
+    const i = this.indexOf(userId);
+    if (i < 0 || this.phase === 'over') return { ok: false, error: 'No estás en esta partida.' };
+    if (!EMOTES.includes(key)) return { ok: false, error: 'Emote desconocido.' };
+    const p = this.players[i];
+    if (p.lastEmote && now - p.lastEmote < 2000) return { ok: false, error: 'Espera un momento antes de otro emote.' };
+    p.lastEmote = now;
+    for (const q of this.players) this.hooks.send(q.userId, 'match:emote', { matchId: this.id, side: i, emote: key });
+    return { ok: true };
   }
 
   surrender(userId) {

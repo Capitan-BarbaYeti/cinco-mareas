@@ -54,3 +54,23 @@ Este documento separa **las reglas que definiste tú** (fijas) de **las decision
 | Crecimiento N | Al final de cada ronda que sobrevive, +N de ataque. |
 | Saqueo N | Al golpear al héroe enemigo, N de daño extra. |
 | Ron N | Al final de cada ronda recupera N de vida (sin superar su máximo). |
+
+## 4. Habilidades de la expansión «Sangre y Sal» (20 cartas)
+
+Orden dentro de cada carril: Escolta (ya activa desde el principio) → Arenga, Curandero y Compinches → Andanada y Mortero → Emboscada → golpes de delante → muertes (Pólvora, Botín, Venganza, Inmortal) → golpes de detrás → muertes. Al final de la ronda: Veneno, después Crecimiento y Ron.
+
+| Habilidad | Efecto |
+|---|---|
+| Emboscada | Golpea antes que nadie en su carril. Después ya no vuelve a golpear en ese combate. |
+| Barrido N | Al golpear, también hace N de daño al personaje de delante de los carriles de los lados (nunca al héroe). |
+| Andanada N | Al empezar el combate de su carril, dispara N al personaje de delante de los carriles de los lados. |
+| Mortero N | Al empezar el combate de su carril, lanza N al carril central (3): al personaje de delante o, si está vacío, al héroe. |
+| Compinches N | Si comparte carril con otro personaje, gana +N de ataque en ese combate. |
+| Escolta N | Su compañero de carril recibe N de daño menos por golpe (se suma a Coraza). |
+| Venganza N | Si su compañero de carril muere, gana +N de ataque para siempre. |
+| Pinchos N | Quien le golpea recibe N de daño. |
+| Sed de sangre | Se cura tanto como daño hace a personajes enemigos (sin pasar de su máximo). |
+| Verdugo N | +N de daño contra enemigos que ya estén heridos. |
+| Inmortal | La primera vez que muere se levanta con 1 de vida (y se le quita el veneno). |
+| Veneno N | Los personajes que golpea pierden N de vida al final de cada ronda, hasta morir. |
+| Botín N | Cada vez que mata a un enemigo, tu héroe recupera N de vida (sin pasar del máximo). |

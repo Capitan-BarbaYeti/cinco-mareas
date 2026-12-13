@@ -1,4 +1,5 @@
 // Arranque de la aplicación de una sola página (los menús cambian sin recargar).
+import { music, musicButton, setScene } from './music.js';
 import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs } from './core.js';
 import { HEROES, HERO_BY_ID, COSMETICS } from '/shared/cards.js';
 import { artImg } from './art.js';
@@ -38,7 +39,7 @@ function buildShell() {
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artImg('anchor', { bg: false }) }), h('span', 'Cinco Mareas')),
     nav,
-    h('div.topinfo', conn, online,
+    h('div.topinfo', conn, online, musicButton(h),
       h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
       h('button.profile-btn', { onclick: openProfile, 'aria-label': 'Perfil' }, avatarBox, nameBox)));
   const main = h('main.view', { id: 'view', tabindex: '-1' });
@@ -77,6 +78,7 @@ async function openProfile() {
     h('h3', 'Dorso de carta'), pick(COSMETICS.map(x => ({ value: x.id, locked: !owned.has(x.id), title: x.name })), 'cardBack',
       x => h('div.cardback.back-' + COSMETICS.find(c => c.id === x.value).style)),
     h('label.check', animToggle, ' Animaciones de combate'),
+    h('label', 'Volumen de la música', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: music.volume, oninput: e => { music.volume = Number(e.target.value); } })),
     h('p.muted', `Pirata desde ${new Date(p.createdAt).toLocaleDateString('es-ES')}`));
   const r = await modal(`Perfil de ${p.username}`, body, [{ label: 'Cerrar sesión', value: 'logout', danger: true }, { label: 'Cancelar', value: null }, { label: 'Guardar', value: 'save', primary: true }]);
   if (r === 'save') {
@@ -97,6 +99,7 @@ async function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   const main = clear(shell.main);
   document.body.classList.toggle('in-match', name === 'partida');
+  setScene(name);
   shell.nav.querySelectorAll('.navlink').forEach(a => a.classList.toggle('active', a.dataset.route === name));
   if (name === 'partida') { cleanup = renderMatch(main); return; }
   const r = ROUTES[name] || ROUTES.inicio;

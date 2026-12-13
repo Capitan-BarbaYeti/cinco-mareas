@@ -234,3 +234,20 @@ test('amigos e invitaciones (incluida caducada)', async () => {
   await a.emit('room:leave'); await b.emit('room:leave');
   a.close(); b.close();
 });
+
+test('emotes: llegan a los dos jugadores, solo tres caras y con límite de frecuencia', async () => {
+  const a = await env.player(), b = await env.player();
+  const matchId = await privateMatch(a, b);
+  await a.wait('match:state', s => s.phase === 'prep');
+  const gotB = b.wait('match:emote', e => e.emote === 'angry');
+  const gotA = a.wait('match:emote', e => e.emote === 'angry');
+  assert.equal((await a.emit('match:emote', { matchId, emote: 'angry' })).ok, true);
+  const [eb, ea] = await Promise.all([gotB, gotA]);
+  assert.equal(eb.side, ea.side);
+  const again = await a.emit('match:emote', { matchId, emote: 'happy' });
+  assert.equal(again.ok, false, 'demasiado seguido');
+  assert.equal((await b.emit('match:emote', { matchId, emote: '<script>' })).ok, false, 'emote desconocido');
+  assert.equal((await b.emit('match:emote', { matchId: 'otra', emote: 'sad' })).ok, false);
+  await a.emit('match:surrender', { matchId });
+  [a, b].forEach(p => p.close());
+});

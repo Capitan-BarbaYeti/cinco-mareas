@@ -19,25 +19,25 @@ export const CREWS = [
   {
     id: 'bot_cangrejo', stars: 2, name: 'La Cofradía del Cangrejo', captain: 'Capitana Uñas Negras', heroId: 'h_marearoja',
     desc: 'Tozudos y acorazados. No atacan mucho, pero cuesta horrores tumbarlos.',
-    deck: [...rep('c_cangrejo', 2), ...rep('c_cocinero', 2), ...rep('c_marinero', 2), ...rep('c_contramaestre', 2), ...rep('c_loro', 2), ...rep('c_cirujana', 2), ...rep('c_artillera', 2), 'c_grumete'],
+    deck: [...rep('c_cangrejo', 2), ...rep('c_cocinero', 2), ...rep('c_marinero', 2), ...rep('c_contramaestre', 2), ...rep('c_loro', 2), ...rep('c_cirujana', 2), ...rep('c_artillera', 2), 'c_maton'],
     ai: { samples: 8, noise: 10, skip: .1 },
   },
   {
     id: 'bot_niebla', stars: 3, name: 'Los Degolladores de la Niebla', captain: 'Silas el Mudo', heroId: 'h_barbaferro',
     desc: 'Aparecen entre la bruma y van directos a tu garganta. Mucho daño, poca vida.',
-    deck: ['c_corsaria', ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_marinero', 2), ...rep('c_loro', 2)],
+    deck: ['c_corsaria', ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_marinero', 2), ...rep('c_rata', 2)],
     ai: { samples: 40, noise: 4, skip: 0 },
   },
   {
     id: 'bot_tormenta', stars: 4, name: 'Los Hijos de la Tormenta', captain: 'Capitana Sangre Salada', heroId: 'h_brujula',
     desc: 'Veteranos que calculan cada abordaje y aguantan castigo: su capitana empieza con 24 de vida.',
-    deck: [...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_loro'],
+    deck: [...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_cuchillos'],
     ai: { samples: 150, noise: 1, skip: 0, foresight: true }, hp: 24,
   },
   {
     id: 'bot_galeon', stars: 5, name: 'El Galeón Maldito', captain: 'El Ahogado', heroId: 'h_barbaferro',
     desc: 'Muertos que no olvidan. Piensan por delante, llevan una legendaria y su capitán empieza con 30 de vida.',
-    deck: ['c_galeon', 'c_sirena', ...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_artillera'],
+    deck: ['c_galeon', 'c_sirena', ...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_tiburon'],
     ai: { samples: 380, noise: 0, skip: 0, foresight: true }, hp: 30,
   },
 ];
@@ -73,9 +73,10 @@ function randomPlan(view, rnd) {
 // Puntúa una colocación simulando el combate contra lo que se ve del rival.
 function score(view, plan, foresight) {
   const lookup = uid => { const h = view.me.hand.find(x => x.uid === uid); return h ? unitOf(h.cardId, uid) : null; };
-  const mine = applyPlacements(view.me.board, plan, lookup);
+  const enrich = l => l.map(u => ({ ...unitOf(u.cardId, u.uid), atk: u.atk, hp: u.hp, maxHp: u.maxHp, poison: u.poison, revived: u.revived }));
+  const mine = applyPlacements(view.me.board.map(enrich), plan, lookup);
   if (!mine.ok) return -Infinity;
-  const oppLanes = view.opp.board.map(l => l.map(u => ({ ...unitOf(u.cardId, u.uid), atk: u.atk, hp: u.hp, maxHp: u.maxHp })));
+  const oppLanes = view.opp.board.map(enrich);
   const scenarios = [oppLanes];
   if (foresight) {
     // El rival suele reforzar: prueba también un escenario con un marinero nuevo en cada carril vacío suyo.

@@ -103,3 +103,13 @@ node scripts/admin.js dar-doblones NombrePirata 500
 - Secretos solo por variables de entorno (`DATABASE_URL`). No hay claves en el código.
 - Todo lo que viene de otros jugadores se pinta como texto (sin HTML).
 - El servidor rechaza: cartas que no posees, cartas inventadas, estadísticas alteradas, carriles ilegales, cambios tras confirmar, falta de energía, compras sin saldo, recompensas repetidas e invitaciones caducadas.
+
+## Música
+
+Tres pistas en `public/audio/`, aportadas por el dueño del juego (de Pixabay, uso libre):
+
+- `menu.mp3` — *Pirate Adventure (Acoustic)*, ebunny: portada, inicio y jugar.
+- `puerto.mp3` — *Pirate Guitar*, ebunny: colección, tienda, temporada y amigos.
+- `batalla.mp3` — *Pirates*, nastelbom: durante las partidas.
+
+Se cambian por situación con un fundido (`public/js/music.js`). Hay un botón para silenciar en la barra superior y un control de volumen en el perfil.

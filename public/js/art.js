@@ -351,7 +351,7 @@ export function artSvg(key, rarity = 'comun', { bg = true } = {}) {
 }
 
 // ---------- Pixel art (sprites PNG de 64×64 generados a partir de estas ilustraciones) ----------
-const PX_VERSION = 2;
+const PX_VERSION = 3;
 const AVATAR_SPRITES = new Set(['skull', 'anchor', 'compass', 'ship', 'chest', 'hook', 'parrot', 'kraken']);
 export function artImg(key, { bg = true } = {}) {
   const name = !bg && AVATAR_SPRITES.has(key) ? key + '_av' : key;

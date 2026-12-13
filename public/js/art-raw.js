@@ -76,12 +76,14 @@ function brute(o, id) {
   if (o.strap) s += `<path d="M38 88 L86 120" stroke="${INK}" stroke-width="9"/><path d="M38 88 L86 120" stroke="#4a3020" stroke-width="6"/><rect x="58" y="100" width="9" height="8" fill="${P.brass}" ${st(1.2)}/>`;
   if (o.chain) s += `<path d="M48 88 Q60 102 72 88" fill="none" stroke="${P.gold}" stroke-width="1.8" stroke-dasharray="2.2 1.4"/><path d="M57 98 l3 6 l3 -6z" fill="${P.gold}" ${st(1)}/>`;
   if (o.epaulettes) s += `<path d="M18 100 q6 -12 22 -12 l2 7 q-14 2 -20 11z M102 100 q-6 -12 -22 -12 l-2 7 q14 2 20 11z" fill="${P.brass}" ${st(1.4)}/><path d="M22 104 l-2 7 M27 101 l-2 7 M98 104 l2 7 M93 101 l2 7" stroke="${INK}" stroke-width="1.2"/>`;
+  if (o.fem) o.stubble = false;
   if (o.blood) s += `<path d="M34 108 q3 -4 6 0 q2 4 -2 6 q-5 1 -4 -6z M41 116 l1 4 M76 100 q4 -2 5 2 q-1 4 -5 2z" fill="${P.blood}"/>`;
   // cuello con nuez y sombra
   s += `<path d="M50 74 L50 90 Q60 96 70 90 L70 74Z" fill="${sk2}" ${st(1.8)}/>`;
   if (o.tattoo) s += `<path d="M53 84 l4 3 l-2 3 M64 82 q3 3 0 6" stroke="#2f4a58" stroke-width="1.3" fill="none"/>`;
   // pelo trasero grasiento
-  if (o.hair) s += `<path d="M34 50 Q30 78 38 90 L42 82 L44 92 L48 60Z M86 50 Q90 78 82 90 L78 82 L76 92 L72 60Z" fill="${o.hairC || '#2a1c12'}" ${st(1.8)}/>`;
+  if (o.longHair) s += `<path d="M34 46 Q22 90 30 116 L42 110 L46 86 Q40 70 40 52Z M86 46 Q98 90 90 116 L78 110 L74 86 Q80 70 80 52Z" fill="${o.hairC || '#2a1c12'}" ${st(1.8)}/>`;
+  else if (o.hair) s += `<path d="M34 50 Q30 78 38 90 L42 82 L44 92 L48 60Z M86 50 Q90 78 82 90 L78 82 L76 92 L72 60Z" fill="${o.hairC || '#2a1c12'}" ${st(1.8)}/>`;
   // orejas (una rota)
   s += `<path d="M36 52 q-8 2 -6 10 q2 8 8 6z" fill="${skin}" ${st(1.8)}/>`;
   s += o.earTorn ? `<path d="M84 52 q8 2 6 7 l-3 -1 l2 4 q-1 5 -7 6z" fill="${sk2}" ${st(1.8)}/>` : `<path d="M84 52 q8 2 6 10 q-2 8 -8 6z" fill="${sk2}" ${st(1.8)}/>`;
@@ -178,8 +180,12 @@ function brute(o, id) {
     if (sc === 'lip') s += `<path d="M56 70 L54 80" stroke="#c06a5a" stroke-width="1.4"/>`;
   }
   if (o.wart) s += `<circle cx="47" cy="63" r="1.6" fill="${sk2}" ${st(.8)}/>`;
+  if (o.fem) s += `<path d="M50 74 Q60 71 70 74" stroke="#6e2a22" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M46 34 q4 -2 6 0" stroke="${INK}" stroke-width=".8" opacity=".4"/>`;
+  if (o.warpaint) s += `<path d="M40 56 L56 58 M64 58 L80 56" stroke="${o.warpaint}" stroke-width="3" opacity=".75"/>`;
+  if (o.noseRing) s += `<circle cx="60" cy="68.5" r="2" fill="none" stroke="${P.gold}" stroke-width="1.2"/>`;
   // pelo superior / calva
   if (o.bald) s += `<path d="M42 32 q8 -5 16 -4" stroke="${skHi}" stroke-width="2.2" fill="none" opacity=".7"/>`;
+  else if (o.longHair) s += `<path d="M36 50 Q30 20 60 20 Q90 20 84 50 Q80 34 70 32 Q58 38 46 32 Q40 36 36 50Z" fill="${o.hairC || '#2a1c12'}" ${st(1.8)}/>`;
   else if (o.hair && !o.hat) s += `<path d="M36 46 Q34 22 60 22 Q86 22 84 46 L80 36 L76 42 L72 32 L66 40 L60 30 L54 40 L48 32 L44 42 L40 36Z" fill="${o.hairC || '#2a1c12'}" ${st(1.8)}/>`;
   // sombreros raídos
   const hc = o.hatC || '#1e1612', hc2 = shadow(hc);
@@ -214,6 +220,15 @@ const PROPS = {
   whip: `<path d="M84 104 q14 -4 20 -16 q4 -10 -4 -16 q-8 -4 -12 4" fill="none" stroke="#3a2618" stroke-width="2.4"/><rect x="80" y="100" width="12" height="7" fill="#3a2618" ${st(1.2)}/>`,
   saw: `<path d="M86 118 L110 72 L117 76 L95 120Z" fill="${P.steel}" ${st(1.6)}/><path d="M90 112 l3 2 M94 104 l3 2 M98 96 l3 2 M102 88 l3 2 M106 80 l3 2" stroke="${INK}" stroke-width="1.2"/><path d="M96 98 l6 4 l-1 4" stroke="${P.blood2}" stroke-width="2" fill="none"/><rect x="104" y="62" width="10" height="14" transform="rotate(28 109 69)" fill="#3a2618" ${st(1.4)}/>`,
   pistol: `<path d="M82 98 L112 86 L114 92 L90 104Z" fill="${P.steelD}" ${st(1.6)}/><path d="M84 100 q-4 10 2 16 l8 -2 q-4 -6 0 -12z" fill="#4a3020" ${st(1.4)}/><circle cx="114" cy="89" r="2" fill="${INK}"/><path d="M116 84 q6 -4 4 -10" stroke="#9aa09a" stroke-width="2" fill="none" opacity=".6"/>`,
+  knives: `<g transform="rotate(-20 96 80)"><path d="M92 40 L100 40 L98 84 L94 84Z" fill="${P.steel}" ${st(1.4)}/><rect x="91" y="84" width="10" height="4" fill="${P.brass}" ${st(1)}/><path d="M94 88 v16" stroke="#3a2618" stroke-width="4"/></g><g transform="rotate(14 106 86)"><path d="M104 52 L110 52 L109 88 L105 88Z" fill="${P.steel}" ${st(1.2)}/><path d="M104 88 h7 v3 h-7z" fill="${P.brass}"/><path d="M107 91 v12" stroke="#3a2618" stroke-width="3.4"/><path d="M106 60 l2 8" stroke="${P.blood2}" stroke-width="1.6"/></g><path d="M18 96 l6 -12 l3 12" fill="${P.steel}" ${st(1.2)}/>`,
+  axe: `<path d="M96 120 L104 40" stroke="#4a3020" stroke-width="5.5" stroke-linecap="round"/><path d="M100 46 Q80 40 82 62 Q92 56 102 60Z" fill="${P.steelD}" ${st(1.8)}/><path d="M104 44 Q118 44 116 62 Q110 56 103 58Z" fill="${P.steelD}" ${st(1.6)}/><path d="M84 54 q4 3 6 8 M88 50 l3 4" stroke="${P.blood2}" stroke-width="2" fill="none"/><path d="M83 60 q-1 4 1 7" stroke="${P.blood}" stroke-width="1.6" fill="none"/>`,
+  shield: `<ellipse cx="90" cy="96" rx="24" ry="26" fill="#5a3a20" ${st(2.2)}/><path d="M90 70 V122 M68 90 Q90 86 112 90 M68 104 Q90 108 112 104" stroke="${INK}" stroke-width="3.5" fill="none"/><path d="M68 90 Q90 86 112 90 M68 104 Q90 108 112 104" stroke="#55534c" stroke-width="2" fill="none"/><path d="M80 78 l4 6 M100 112 l3 -5" stroke="${P.steel}" stroke-width="2"/><path d="M96 80 q4 2 3 8" stroke="${P.blood}" stroke-width="2" fill="none"/>`,
+  bottle: `<path d="M96 120 L96 96 Q96 88 101 84 L101 72 L109 72 L109 84 Q114 88 114 96 L114 120Z" fill="#3a5a2a" fill-opacity=".85" ${st(1.8)}/><rect x="100" y="66" width="10" height="7" fill="#8a6a3a" ${st(1.2)}/><path d="M99 98 h12 v10 h-12z" fill="${P.paper}" ${st(1)}/><path d="M102 101 l6 4 M108 101 l-6 4" stroke="${INK}" stroke-width="1"/><path d="M100 90 q2 -2 4 0" stroke="#bfe0a0" stroke-width="1.2" fill="none"/>`,
+  spyglass: `<path d="M74 96 L116 66" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M74 96 L116 66" stroke="${P.brass}" stroke-width="7" stroke-linecap="round"/><path d="M90 85 l4 6 M102 76 l4 6" stroke="${INK}" stroke-width="1.6"/><ellipse cx="116" cy="66" rx="3" ry="5" transform="rotate(-35 116 66)" fill="#a8d0e0" ${st(1)}/>`,
+  noose: `<path d="M104 0 V44" stroke="#8a6a3a" stroke-width="3"/><path d="M104 44 q-10 2 -10 14 q0 14 10 14 q10 0 10 -14 q0 -12 -10 -14z" fill="none" stroke="#8a6a3a" stroke-width="3.4"/><path d="M100 40 h8 M100 36 h8 M100 32 h8" stroke="${INK}" stroke-width="1.2"/>`,
+  jar: `<path d="M88 120 L88 92 Q88 86 94 86 L110 86 Q116 86 116 92 L116 120Z" fill="#7aa08a" fill-opacity=".55" ${st(1.8)}/><rect x="90" y="80" width="24" height="7" fill="#6a4a2a" ${st(1.2)}/><path d="M94 100 q4 -6 8 0 q4 6 8 0 M94 110 q4 -5 8 0 q3 4 7 0" stroke="#1a0a10" stroke-width="3" fill="none"/>`,
+  lantern: `<path d="M98 64 V58 M92 64 h12 l2 6 v20 l-2 6 h-12 l-2 -6 v-20z" fill="#2a2420" ${st(1.6)}/><rect x="93" y="70" width="10" height="20" fill="#e8a040"/><circle cx="98" cy="80" r="14" fill="#e8a040" opacity=".15"/>`,
+  cleaverBig: `<path d="M86 120 L92 84" stroke="#4a3020" stroke-width="6" stroke-linecap="round"/><path d="M82 84 L114 66 L120 94 L92 102Z" fill="${P.steel}" ${st(2)}/><path d="M86 86 L112 72" stroke="#cfd3cc" stroke-width="1.4" opacity=".7"/><path d="M98 80 q6 4 8 12 M106 76 q3 4 3 10 M92 92 l2 6" stroke="${P.blood2}" stroke-width="2.4" fill="none"/><circle cx="110" cy="96" r="2" fill="${P.blood}"/>`,
   hook: `<path d="M96 120 v-14" stroke="#4a2018" stroke-width="10"/><path d="M96 106 V92 Q96 76 84 78 Q78 80 80 88" fill="none" stroke="${P.steel}" stroke-width="5" stroke-linecap="round"/><path d="M80 88 l1 4" stroke="${P.blood2}" stroke-width="2.4"/>`,
 };
 
@@ -310,6 +325,65 @@ const SUBJ = {
     <path d="M30 56 l2 -12 l6 10 M42 50 l4 -12 l5 11 M56 48 l5 -12 l4 12" fill="#2f5866" ${st(1.6)}/>
     <path d="M20 80 q6 4 10 0 M30 92 q6 4 10 0 M14 98 q6 4 10 0" stroke="#4a7a86" stroke-width="1.2" fill="none"/>
     <path d="M96 66 l6 2 M100 72 l6 1" stroke="#a03028" stroke-width="1.4"/>`,
+  rat: () => `<path d="M14 108 h92" stroke="#3a2618" stroke-width="5"/>
+    <path d="M96 100 Q116 96 116 78 Q116 66 108 64" fill="none" stroke="#a07a6a" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M30 104 Q24 70 54 62 Q84 56 98 80 Q104 102 86 106Z" fill="#4a3e38" ${st(2.2)}/>
+    <path d="M70 60 Q90 62 98 80 Q102 98 88 104 Q94 84 70 60Z" fill="#2a221e"/>
+    <path d="M44 74 l-3 -4 M52 70 l-2 -5 M62 68 l0 -5 M74 70 l2 -5 M84 76 l4 -4" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M36 72 Q16 66 10 80 Q16 90 34 88Z" fill="#4a3e38" ${st(2)}/>
+    <path d="M10 80 Q6 80 6 83 Q8 86 12 84" fill="#c08a8a" ${st(1.2)}/>
+    <circle cx="40" cy="64" r="8" fill="#6a5a54" ${st(1.8)}/><circle cx="40" cy="64" r="4" fill="#b88a8a"/><path d="M36 58 l6 3" ${st(1)}/>
+    <path d="M22 75 Q26 72 30 75 Q26 78 22 75Z" fill="#e04a30" ${st(1)}/><circle cx="26" cy="75" r="1" fill="${INK}"/>
+    <path d="M14 86 l2 6 l2 -5 l2 5 l1 -5" fill="#d8c8a0" stroke="${INK}" stroke-width=".6"/>
+    <path d="M8 84 l-8 -2 M8 86 l-8 2 M10 82 l-6 -6" stroke="${INK}" stroke-width=".8"/>
+    <path d="M40 106 l-3 6 M58 106 l-2 6 M80 106 l2 6" ${st(2.4)}/>
+    <path d="M30 96 q3 -3 6 0 M46 98 l4 4" stroke="#7a8a3a" stroke-width="1.6" fill="none"/>`,
+  carronade: () => `<path d="M10 108 h100" stroke="#2a1a10" stroke-width="5"/>
+    <path d="M18 104 L36 80 L96 80 L102 104Z" fill="#4a3020" ${st(2.2)}/><path d="M60 80 L96 80 L102 104 L64 104Z" fill="#2e1c10"/>
+    <circle cx="34" cy="104" r="9" fill="#3a2414" ${st(2)}/><circle cx="86" cy="104" r="9" fill="#3a2414" ${st(2)}/><circle cx="34" cy="104" r="2.4" fill="${INK}"/><circle cx="86" cy="104" r="2.4" fill="${INK}"/>
+    <path d="M30 60 L94 58 Q104 58 104 70 Q104 82 94 82 L30 80 Q22 80 22 70 Q22 60 30 60Z" fill="#3a3a36" ${st(2.2)}/>
+    <path d="M30 62 L94 60" stroke="#6a6a62" stroke-width="2"/>
+    <path d="M44 60 v20 M70 59 v22" stroke="${INK}" stroke-width="2.4"/><path d="M50 64 q4 2 8 0 M78 74 q4 2 6 -1" stroke="${P.rust}" stroke-width="2.6" fill="none"/>
+    <ellipse cx="104" cy="70" rx="3" ry="9" fill="${INK}"/>
+    <path d="M6 66 Q14 56 6 50 M8 76 Q0 80 2 90" stroke="#9a9a90" stroke-width="4" fill="none" opacity=".5"/>
+    <path d="M114 66 q6 4 6 -4 M112 78 q6 2 4 8" stroke="#e0a040" stroke-width="2" fill="none"/>`,
+  mortar: () => `<path d="M14 112 h92" stroke="#2a1a10" stroke-width="5"/>
+    <path d="M24 110 L32 88 L88 88 L96 110Z" fill="#5a5a54" ${st(2.2)}/><path d="M62 88 L88 88 L96 110 L66 110Z" fill="#34342f"/>
+    <path d="M30 96 h60" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M36 92 L46 42 Q60 32 76 42 L84 92Z" fill="#3a3a36" ${st(2.4)}/><path d="M62 36 Q76 40 76 42 L84 92 L66 92 Q74 64 62 36Z" fill="#22221f"/>
+    <ellipse cx="61" cy="41" rx="15" ry="5" fill="${INK}"/>
+    <path d="M42 66 h36 M40 78 h40" stroke="${INK}" stroke-width="3"/><path d="M42 66 h36 M40 78 h40" stroke="${P.brass}" stroke-width="1.6"/>
+    <path d="M58 34 Q54 18 62 6 Q70 18 64 34" fill="#e8a040" opacity=".9"/><path d="M60 30 Q60 20 62 12 Q66 20 63 30" fill="#fff0b0"/>
+    <path d="M40 30 Q30 20 40 10 M84 26 Q94 16 86 6" stroke="#9a9a90" stroke-width="5" fill="none" opacity=".45"/>
+    <circle cx="100" cy="98" r="6" fill="#2a2a26" ${st(1.4)}/><circle cx="108" cy="104" r="5" fill="#2a2a26" ${st(1.4)}/>`,
+  shark: () => `<path d="M-4 70 Q30 40 70 46 Q100 50 118 70 Q104 80 90 82 Q70 98 40 94 Q14 92 -4 80Z" fill="#5a6a72" ${st(2.4)}/>
+    <path d="M10 84 Q40 92 70 88 Q90 84 104 76 Q90 80 70 82 Q40 86 10 84Z" fill="#cfd3c8" ${st(1.2)}/>
+    <path d="M70 46 Q100 50 118 70 Q104 80 90 82 Q100 64 70 46Z" fill="#3a464e"/>
+    <path d="M52 46 L62 16 L74 48Z" fill="#5a6a72" ${st(2)}/><path d="M62 16 L74 48 L66 48Z" fill="#3a464e"/>
+    <path d="M30 52 l6 6 M40 48 l6 6 M50 46 l6 6 M22 58 l6 6" stroke="#2a363c" stroke-width="2.4"/>
+    <path d="M78 72 Q96 66 116 72 Q104 86 88 84 Q80 80 78 72Z" fill="#1a0808" ${st(1.6)}/>
+    <path d="M82 72 l2 5 l2 -5.5 l2 6 l2 -6 l2 6 l2 -6 l2 6 l2 -6 l2 5.5 l2 -5 l2 4" fill="#e8dcc0" stroke="${INK}" stroke-width=".6"/>
+    <path d="M86 82 l2 -4 l2 4 l2 -4 l2 4 l2 -4 l2 3" fill="#e8dcc0" stroke="${INK}" stroke-width=".6"/>
+    <path d="M92 58 Q98 54 102 60 Q96 64 92 58Z" fill="#d8c898" ${st(1.2)}/><circle cx="97" cy="59" r="1.8" fill="${INK}"/>
+    <path d="M100 84 q4 6 0 12 M108 82 q2 8 -2 14" stroke="${P.blood2}" stroke-width="2.4" fill="none"/>
+    <path d="M88 64 l6 -4" stroke="#c06a5a" stroke-width="1.6"/>
+    <path d="M-4 70 L-14 54 L-2 64 M-4 80 L-14 96 L-2 84" fill="#5a6a72" ${st(1.6)}/>`,
+  skullqueen: (id) => `<path d="M14 120 Q16 92 40 84 L60 94 L80 84 Q104 92 106 120Z" fill="#2a1a2e" ${st()}/>
+    <path d="M72 88 Q96 92 104 108 L106 120 L76 120 Q82 104 72 88Z" fill="#160e1a"/>
+    <path d="M38 88 Q60 112 82 88" fill="none" stroke="${P.gold}" stroke-width="2" stroke-dasharray="3 2"/>
+    <path d="M34 46 Q22 90 30 118 L42 112 L46 86 Q40 70 40 52Z M86 46 Q98 90 90 118 L78 112 L74 86 Q80 70 80 52Z" fill="#d8d0c0" ${st(1.6)}/>
+    <path d="M38 50 Q38 26 60 26 Q82 26 82 50 Q82 66 74 72 L74 84 L46 84 L46 72 Q38 66 38 50Z" fill="${P.bone}" ${st(2.4)}/>
+    <path d="M66 27 Q82 30 82 50 Q82 66 74 72 L74 84 L68 84 Q78 60 66 27Z" fill="#a8987a"/>
+    <path d="M44 48 Q50 42 57 50 Q54 60 46 58 Q42 54 44 48Z M63 50 Q70 42 76 48 Q78 54 74 58 Q66 60 63 50Z" fill="${INK}"/>
+    <circle cx="50" cy="51" r="1.6" fill="#d04030"/><circle cx="70" cy="51" r="1.6" fill="#d04030"/>
+    <path d="M60 60 l-4 7 h8Z" fill="${INK}"/>
+    <path d="M48 74 h24 M50 74 v8 M55 74 v8 M60 74 v8 M65 74 v8 M70 74 v8" ${st(1.4)}/>
+    <path d="M58 72 h4 v3 h-4z" fill="${P.gold}"/>
+    <path d="M40 30 L44 12 L50 24 L54 8 L60 22 L66 8 L70 24 L76 12 L80 30 Q60 24 40 30Z" fill="${P.gold}" ${st(1.8)}/>
+    <path d="M44 12 l0 0 M54 8 l0 0" stroke="${P.bone}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M46 26 l3 -6 l3 6 M57 24 l3 -6 l3 6 M68 26 l3 -6 l3 6" fill="${P.bone}" stroke="${INK}" stroke-width=".8"/>
+    <circle cx="60" cy="16" r="2.4" fill="#b02030" ${st(.8)}/>
+    <path d="M28 108 l-6 -20 M92 108 l6 -20" stroke="#4a8a6a" stroke-width="2" opacity=".6"/>`,
   cannon: (id) => brute({ skin: '#9a6a46', coat: '#3a3028', hat: 'bandana', hatC: '#6a1a12', hair: true, hairC: '#1a120c', beard: 'stubble', stubble: true, mouth: 'sneer', goldTooth: true, brow: 'mad', earring: true, scars: ['cheek'], strap: true, face: 'wide', nose: 'broken', blood: true }, id) +
     `<path d="M56 102 L112 76 L116 90 L62 114Z" fill="#2a2e2e" ${st(2.2)}/><path d="M60 106 L112 82" stroke="#5a6262" stroke-width="1.6"/><ellipse cx="114" cy="83" rx="4" ry="7.5" fill="${INK}"/>
     <circle cx="68" cy="112" r="9" fill="#3a2414" ${st(2)}/><circle cx="68" cy="112" r="2.6" fill="${INK}"/>
@@ -318,6 +392,42 @@ const SUBJ = {
     `<path d="M0 96 Q20 86 40 94 Q60 84 80 94 Q100 86 120 94 V120 H0Z" fill="#9aa49c" opacity=".55"/>
     <path d="M0 106 Q24 98 48 106 Q72 112 96 102 Q110 98 120 104" fill="none" stroke="#c8d0c8" stroke-width="3" opacity=".5"/>` + PROPS.cutlass,
 };
+
+
+// ---------- caras para emotes (cabeza grande, expresión exagerada) ----------
+function emoteFace(kind) {
+  const skin = kind === 'angry' ? '#c8604a' : '#c8946a', sk2 = shadow(skin);
+  let s = `<path d="M18 62 Q18 22 60 20 Q102 22 102 62 Q102 104 60 108 Q18 104 18 62Z" fill="${skin}" ${st(3)}/>`;
+  s += `<path d="M74 22 Q102 28 102 62 Q102 100 66 108 Q90 70 74 22Z" fill="${sk2}" opacity=".85"/>`;
+  s += `<path d="M30 40 q8 -6 16 -4" stroke="${shade(skin, .25)}" stroke-width="3" fill="none"/>`;
+  // barba de tres días y cicatriz
+  s += `<path d="M24 74 Q30 102 60 106 Q90 102 96 74 Q88 92 60 94 Q32 92 24 74Z" fill="#2a1c12" opacity=".35"/>`;
+  s += `<path d="M78 42 L88 60" stroke="#a04a3a" stroke-width="2.4"/><path d="M80 47 l4 -2 M83 52 l4 -2" stroke="${INK}" stroke-width="1"/>`;
+  // sombrero
+  s += `<path d="M6 40 Q20 4 60 2 Q100 4 114 40 Q96 30 60 30 Q24 30 6 40Z" fill="#1e1612" ${st(3)}/><path d="M20 30 Q60 22 100 30" stroke="${P.brass}" stroke-width="2" fill="none"/>`;
+  s += `<g transform="translate(60 15)"><path d="M-6 5 L6 0 M6 5 L-6 0" stroke="${P.bone}" stroke-width="2.4"/><circle r="5" fill="${P.bone}" ${st(1)}/><path d="M-2.6 -1 h2 v2 h-2z M.8 -1 h2 v2 h-2z" fill="${INK}"/></g>`;
+  if (kind === 'happy') {
+    s += `<path d="M30 54 Q40 44 50 54" ${st(3.4)} fill="none"/><path d="M70 54 Q80 44 90 54" ${st(3.4)} fill="none"/>`;
+    s += `<path d="M28 68 Q60 66 92 68 Q86 98 60 98 Q34 98 28 68Z" fill="#3a0a08" ${st(2.6)}/>`;
+    s += `<path d="M34 69 h52 v7 q-26 4 -52 0z" fill="#e8d8b0" stroke="${INK}" stroke-width="1"/><path d="M44 69 v8 M54 69 v8 M64 69 v8 M74 69 v8" stroke="${INK}" stroke-width="1"/><path d="M54 69 h10 v8 h-10z" fill="${P.gold}" stroke="${INK}" stroke-width="1"/>`;
+    s += `<path d="M48 88 Q60 82 72 88 Q66 96 60 96 Q54 96 48 88Z" fill="#b8443a"/>`;
+    s += `<path d="M22 64 q-4 -2 -6 2 M98 64 q4 -2 6 2" stroke="${INK}" stroke-width="1.6" fill="none"/>`;
+  } else if (kind === 'sad') {
+    s += `<path d="M30 46 L48 52 M90 46 L72 52" ${st(3)}/>`;
+    s += `<ellipse cx="40" cy="58" rx="6" ry="5" fill="#e8dcc0" ${st(2)}/><ellipse cx="80" cy="58" rx="6" ry="5" fill="#e8dcc0" ${st(2)}/><circle cx="40" cy="60" r="2.6" fill="${INK}"/><circle cx="80" cy="60" r="2.6" fill="${INK}"/>`;
+    s += `<path d="M38 64 Q34 80 38 92 Q42 96 44 90 Q44 80 40 64Z" fill="#8ac8e8" ${st(1.4)}/><path d="M82 64 Q86 76 84 84 Q80 88 78 82 Q78 74 82 64Z" fill="#8ac8e8" ${st(1.4)}/>`;
+    s += `<path d="M44 92 Q60 78 76 92" ${st(3.4)} fill="none"/><path d="M52 86 l2 5 M66 86 l-1 5" stroke="#e8d8b0" stroke-width="2.4"/>`;
+  } else {
+    s += `<path d="M26 40 L52 54 L50 58 L26 46Z M94 40 L68 54 L70 58 L94 46Z" fill="${INK}"/>`;
+    s += `<path d="M34 58 Q42 54 50 60 Q42 64 34 58Z M70 60 Q78 54 86 58 Q78 64 70 60Z" fill="#f0e0a0" ${st(1.6)}/><circle cx="44" cy="59.5" r="2" fill="#a01a10"/><circle cx="76" cy="59.5" r="2" fill="#a01a10"/>`;
+    s += `<path d="M30 76 Q60 66 90 76 Q86 100 60 102 Q34 100 30 76Z" fill="#2a0806" ${st(2.6)}/>`;
+    s += `<path d="M34 76 l4 7 l4 -8 l4 8 l4 -9 l4 9 l4 -9 l4 9 l4 -9 l4 8 l4 -8 l4 7" fill="#e8d8b0" stroke="${INK}" stroke-width=".8"/>`;
+    s += `<path d="M42 100 l4 -7 l4 6 l4 -7 l4 7 l4 -7 l4 6 l4 -6" fill="#e8d8b0" stroke="${INK}" stroke-width=".8"/>`;
+    s += `<path d="M14 26 q-6 -8 0 -14 q4 6 8 4 M104 26 q6 -8 0 -14 q-4 6 -8 4" fill="#d8d8d0" opacity=".7" ${st(1)}/>`;
+    s += `<path d="M86 30 l6 -4 l-2 6 l6 -2 l-4 5" stroke="#a01a10" stroke-width="3" fill="none"/>`;
+  }
+  return s;
+}
 
 // ---------- recetas ----------
 const ART = {
@@ -339,11 +449,34 @@ const ART = {
   storm:     { scene: 'storm', draw: id => brute({ skin: '#c09070', coat: '#1c2638', hat: 'bicorne', hatC: '#121822', hair: true, hairC: '#6a1a12', mouth: 'smirk', brow: 'scowl', eye: '#3a5a7a', earring: true, face: 'gaunt', nose: 'beak', epaulettes: true, chain: true, scars: ['brow'] }, id) + PROPS.pistol },
   ghostship: { scene: 'night', draw: () => SUBJ.ghostship() },
   leviathan: { scene: 'deep', draw: () => SUBJ.leviathan() },
+  rat:        { scene: 'ember', draw: () => SUBJ.rat() },
+  fisher:     { scene: 'fog', draw: id => brute({ skin: '#c48a6a', coat: '#5a5a3a', hat: 'skullcap', hatC: '#7a3020', beard: 'full', beardC: '#7a5a3a', mouth: 'sneer', brow: 'scowl', bloodshot: true, face: 'wide', nose: 'broken', sick: false, wart: true, earTorn: true }, id) + PROPS.bottle },
+  lookout:    { scene: 'storm', draw: id => brute({ skin: '#b88a62', coat: '#3a3a44', hat: 'bandana', hatC: '#4a5a2a', hair: true, hairC: '#2a1a10', mouth: 'smirk', brow: 'scowl', face: 'gaunt', nose: 'beak', patch: true, earring: true }, id) + PROPS.spyglass },
+  thug:       { scene: 'ember', draw: id => brute({ skin: '#a87a56', coat: '#3a2a20', shirt: false, hat: false, bald: true, mouth: 'roar', brow: 'mad', face: 'wide', nose: 'broken', scars: ['brow', 'cheek', 'lip'], earTorn: true, tattoo: true, stubble: true, beard: 'stubble', noseRing: true, blood: true }, id) + `<path d="M84 104 q8 -10 18 -6 q6 4 2 12 q-6 6 -16 4z" fill="#a87a56" ${st(1.8)}/><path d="M88 100 l-2 -4 M94 98 l0 -5 M100 99 l2 -4" stroke="${P.steel}" stroke-width="2.6"/>` },
+  carronade:  { scene: 'storm', draw: () => SUBJ.carronade() },
+  looter:     { scene: 'night', draw: id => brute({ skin: '#a89880', coat: '#2a2622', hat: 'hood', hatC: '#3a342c', mouth: 'sneer', goldTooth: true, brow: 'scowl', eye: '#8a7a3a', face: 'gaunt', nose: 'beak', sick: true, chain: true, earring: true }, id) + PROPS.lantern + `<path d="M14 112 q10 -10 20 -2 l-2 8z" fill="#c8b890" ${st(1.4)}/><path d="M18 108 l2 -4 M24 106 l1 -4" stroke="${INK}" stroke-width="1"/>` },
+  knives:     { scene: 'blood', draw: id => brute({ skin: '#c09a7a', coat: '#4a1a18', hat: 'bandana', hatC: '#141414', hair: true, hairC: '#141010', mouth: 'smirk', brow: 'mad', eye: '#4a6a4a', face: 'gaunt', nose: 'crooked', scars: ['cheek'], strap: true, earring: true }, id) + PROPS.knives },
+  shieldboy:  { scene: 'fog', draw: id => brute({ skin: '#c8a07a', coat: '#5a4a32', hat: 'cap', hatC: '#3a3a3a', mouth: 'grim', brow: 'scowl', face: 'brute', nose: 'broken', scars: ['brow'], blood: true }, id) + PROPS.shield },
+  axeman:     { scene: 'blood', draw: id => brute({ skin: '#b07850', coat: '#3a2a1a', shirt: false, hat: 'bandana', hatC: '#6a1a12', beard: 'braids', beardC: '#a04a1a', mouth: 'roar', brow: 'mad', bloodshot: true, face: 'wide', nose: 'broken', warpaint: '#8e1d16', strap: true, blood: true, earring: true }, id) + PROPS.axe },
+  leech:      { scene: 'night', draw: id => brute({ skin: '#b8b0a0', coat: '#1e1e22', hat: 'tricorn', hatC: '#141418', emblem: false, mouth: 'smirk', brow: 'scowl', eye: '#6a2a2a', face: 'gaunt', nose: 'beak', sick: true, old: true, chain: true }, id) + PROPS.jar },
+  hangman:    { scene: 'blood', draw: id => brute({ skin: '#9a7a5a', coat: '#141010', shirt: '#141010', hat: 'hood', hatC: '#0e0c0c', mouth: 'grim', brow: 'angry', eye: '#c8a040', face: 'brute', nose: 'broken', stubble: true, beard: 'stubble' }, id) + `<path d="M40 50 Q50 44 58 50 L58 54 L40 54Z M62 50 Q70 44 80 50 L80 54 L62 54Z" fill="#0e0c0c" opacity=".7"/>` + PROPS.noose },
+  widow:      { scene: 'night', draw: id => brute({ fem: true, skin: '#d0a888', coat: '#141018', shirt: '#2a2030', hat: 'tricorn', hatC: '#0e0c10', emblem: false, longHair: true, hairC: '#0e0a0a', mouth: 'grim', brow: 'scowl', eye: '#4a6a7a', face: 'gaunt', nose: 'crooked', scars: ['lip'], earring: true, chain: true }, id) + PROPS.pistol },
+  mortar:     { scene: 'ember', draw: () => SUBJ.mortar() },
+  sisters:    { scene: 'blood', draw: id => `<g transform="translate(-22 6) scale(.86)">${brute({ fem: true, skin: '#c89068', coat: '#4a1a20', longHair: true, hairC: '#6a1a10', hat: 'bandana', hatC: '#1a1a1a', mouth: 'smirk', brow: 'mad', eye: '#3a5a3a', face: 'gaunt', nose: 'crooked', scars: ['cheek'], earring: true, warpaint: '#1a1a1a' }, id + 'a')}</g><g transform="translate(36 10) scale(.86)">${brute({ fem: true, skin: '#c89068', coat: '#2a1a1a', longHair: true, hairC: '#6a1a10', mouth: 'sneer', brow: 'angry', eye: '#3a5a3a', face: 'gaunt', nose: 'crooked', patch: true, noseRing: true }, id + 'b')}</g>` + PROPS.knives },
+  drowned:    { scene: 'deep', draw: id => brute({ skin: '#8aa090', coat: '#2a3a36', shirt: '#5a6a5a', hat: 'tricorn', hatC: '#1a2624', emblem: false, longHair: true, hairC: '#2a4a32', mouth: 'roar', brow: 'scowl', eye: '#c8e8c0', deadEye: true, face: 'gaunt', nose: 'beak', sick: true, old: true, scars: ['cheek'] }, id) + `<path d="M40 30 q-4 10 0 20 M80 30 q4 10 0 22 M50 90 q-2 10 2 18" stroke="#3a6a3a" stroke-width="2.4" fill="none"/><circle cx="96" cy="50" r="3" fill="none" stroke="#a8e0d0" stroke-width="1"/><circle cx="102" cy="40" r="2" fill="none" stroke="#a8e0d0" stroke-width="1"/><circle cx="98" cy="30" r="1.4" fill="none" stroke="#a8e0d0" stroke-width="1"/>` },
+  witch:      { scene: 'fog', draw: id => brute({ fem: true, skin: '#a8a080', coat: '#2a3020', hat: 'hood', hatC: '#2a3a24', longHair: true, hairC: '#c8c0b0', mouth: 'sneer', brow: 'scowl', eye: '#9ac040', face: 'gaunt', nose: 'beak', wart: true, old: true, sick: true, chain: true }, id) + `<path d="M84 120 L86 92 Q92 84 104 84 Q116 84 118 96 L116 120Z" fill="#2a2a24" ${st(1.8)}/><ellipse cx="102" cy="88" rx="14" ry="4" fill="#6ac040" opacity=".8"/><path d="M96 84 q-2 -8 2 -14 M104 82 q2 -10 -2 -16" stroke="#9ae060" stroke-width="2" fill="none" opacity=".6"/><path d="M106 86 l4 -2 l-1 4z" fill="${P.bone}"/>` },
+  gunner:     { scene: 'ember', draw: id => brute({ skin: '#8a6a4a', coat: '#2a2a2e', hat: 'cap', hatC: '#1a1a1a', beard: 'full', beardC: '#3a3a3a', mouth: 'roar', brow: 'mad', bloodshot: true, face: 'wide', nose: 'broken', earTorn: true, scars: ['brow'], epaulettes: true, strap: true }, id) + `<path d="M40 40 Q50 36 56 40 M64 40 Q72 36 80 40" stroke="#1a1a1a" stroke-width="3" opacity=".6"/>` + PROPS.pistol },
+  shark:      { scene: 'deep', draw: () => SUBJ.shark() },
+  butcher:    { scene: 'blood', draw: id => brute({ skin: '#c08868', coat: '#d0c0a0', shirt: '#8a2a20', hat: 'skullcap', hatC: '#3a1a14', beard: 'long', beardC: '#2a1810', mouth: 'roar', goldTooth: true, brow: 'mad', bloodshot: true, face: 'wide', nose: 'broken', scars: ['cheek', 'brow'], blood: true, earring: true, chain: true }, id) + `<path d="M30 96 q4 10 0 20 M44 100 q3 8 0 16 M70 98 q-3 8 2 18 M84 102 q4 6 2 14" stroke="${P.blood2}" stroke-width="3.4" fill="none" opacity=".85"/>` + PROPS.cleaverBig },
+  skullqueen: { scene: 'night', draw: id => SUBJ.skullqueen(id) },
   hero_iron:    { scene: 'storm', draw: id => brute({ skin: '#a8805e', coat: '#3a4248', hat: 'tricorn', beard: 'long', beardC: '#8a908e', mouth: 'grim', brow: 'angry', scars: ['brow', 'cheek'], old: true, face: 'brute', nose: 'broken', epaulettes: true, chain: true, bloodshot: true }, id) },
   hero_red:     { scene: 'blood', draw: id => brute({ skin: '#c89c7a', coat: '#5a1410', hat: 'tricorn', hatC: '#4a120e', hair: true, hairC: '#4a0e0a', mouth: 'smirk', brow: 'scowl', eye: '#3a5a3a', earring: true, face: 'gaunt', nose: 'beak', chain: true, scars: ['lip'], blood: true }, id) + PROPS.pistol },
   hero_anchor:  { scene: 'fog', draw: id => brute({ skin: '#9a7050', coat: '#26403e', hat: 'cap', hatC: '#1a2c2a', beard: 'full', beardC: '#c8c0b0', mouth: 'grim', brow: 'scowl', old: true, face: 'wide', nose: 'crooked', strap: true, earTorn: true, tattoo: true }, id) + `<path d="M102 120 V64 M92 74 H112 M86 104 Q102 124 118 104" stroke="#2a2e2e" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="102" cy="60" r="5" fill="none" stroke="#2a2e2e" stroke-width="3"/>` },
   hero_compass: { scene: 'night', draw: id => brute({ skin: '#c8a688', coat: '#2e2244', hat: 'bicorne', hatC: '#1e1630', hair: true, hairC: '#b8a060', mouth: 'smirk', brow: 'scowl', eye: '#5a4a8a', earring: true, face: 'gaunt', nose: 'beak', chain: true, deadEye: true }, id) + `<circle cx="100" cy="100" r="12" fill="#cdb88c" ${st(2)}/><path d="M100 90 l3 10 l-3 10 l-3 -10z" fill="${P.blood2}"/>` },
   // avatares sin fondo
+  emote_happy: { draw: () => emoteFace('happy') },
+  emote_sad:   { draw: () => emoteFace('sad') },
+  emote_angry: { draw: () => emoteFace('angry') },
   skull:   { draw: () => `<path d="M28 56 Q28 20 60 20 Q92 20 92 56 Q92 72 80 78 L80 94 L40 94 L40 78 Q28 72 28 56Z" fill="${P.bone}" ${st(2.4)}/><path d="M72 21 Q92 24 92 56 Q92 72 80 78 L80 94 L72 94 Q82 60 72 21Z" fill="#a8987a"/><path d="M38 50 Q46 44 56 52 Q52 64 42 62 Q36 58 38 50Z M64 52 Q74 44 82 50 Q84 58 78 62 Q68 64 64 52Z" fill="${INK}"/><path d="M60 64 l-5 10 h10Z" fill="${INK}"/><path d="M48 86 v8 M56 86 v8 M64 86 v8 M72 86 v8" ${st(2)}/><path d="M70 28 L66 40 L72 46" stroke="${INK}" stroke-width="1.4" fill="none"/><path d="M14 104 L106 114 M106 104 L14 114" stroke="${P.bone}" stroke-width="8" stroke-linecap="round"/><path d="M14 104 L106 114 M106 104 L14 114" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>` },
   anchor:  { draw: () => `<circle cx="60" cy="22" r="9" fill="none" stroke="${INK}" stroke-width="9"/><circle cx="60" cy="22" r="9" fill="none" stroke="#5a6262" stroke-width="5"/><path d="M60 31 V100 M38 44 H82 M22 74 Q32 106 60 104 Q88 106 98 74" stroke="${INK}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M60 31 V100 M38 44 H82 M22 74 Q32 106 60 104 Q88 106 98 74" stroke="#5a6262" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M64 50 v40" stroke="#8a9292" stroke-width="2"/><path d="M80 88 q4 -2 6 2" stroke="${P.rust}" stroke-width="3"/>` },
   compass: { draw: () => `<circle cx="60" cy="60" r="42" fill="#cdb88c" ${st(2.4)}/><circle cx="60" cy="60" r="34" fill="none" stroke="${P.brass}" stroke-width="2"/><path d="M60 22 l9 38 l-9 38 l-9 -38z" fill="${P.blood2}" ${st(1.6)}/><path d="M60 60 l9 0 l-9 38 l-9 -38z" fill="#3a3a36"/><path d="M30 40 L50 70" stroke="${INK}" stroke-width="1.2" opacity=".6"/>` },

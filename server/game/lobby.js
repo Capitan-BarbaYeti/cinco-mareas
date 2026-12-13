@@ -117,6 +117,11 @@ export class Lobby {
       m.surrender(userId);
       return { ok: true };
     });
+    on('match:emote', d => {
+      const m = this.matchOf(userId, d.matchId);
+      if (!m) return { ok: false, error: 'Partida no encontrada.' };
+      return m.emote(userId, String(d.emote || ''));
+    });
     on('match:state', d => {
       const m = this.matchOf(userId, d.matchId);
       if (!m) return { ok: false, error: 'No estás en ninguna partida activa.' };

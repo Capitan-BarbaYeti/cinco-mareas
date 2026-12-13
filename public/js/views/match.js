@@ -6,6 +6,7 @@ import { GAME_CONFIG } from '/shared/config.js';
 import { offlineRequest, startBotMatch, currentCrewId, leaveOffline } from '../offline.js';
 import { CREW_BY_ID } from '/shared/bots.js';
 import { applyPlacements, canJoinLane } from '/shared/formation.js';
+import { artImg } from '../art.js';
 
 const REASON = { ko: 'Héroe derrotado', double_ko: 'Los dos héroes cayeron a la vez', max_rounds: 'Límite de rondas alcanzado', abandon: 'Abandono por desconexión', surrender: 'Rendición' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -102,6 +103,8 @@ export function renderMatch(root) {
       } });
     e.dataset.uid = u.uid;
     e.dataset.side = side;
+    if (u.poison) e.append(h('span.ubadge', { title: `Envenenado: −${u.poison} al final de cada ronda` }, `☣${u.poison}`));
+    if (u.revived) e.append(h('span.ubadge.ghost', { title: 'Ya ha vuelto de la muerte una vez' }, '💀'));
     if (isPending) e.title = `${c.name}: pulsa para devolverla a la mano`;
     return e;
   }
@@ -116,12 +119,39 @@ export function renderMatch(root) {
       : (!view.opp.connected ? '⚠ Desconectado — esperando que vuelva' : view.phase === 'prep' ? (view.opp.confirmed ? '✔ ¡Formación lista!' : '… Preparando su formación') : '');
     return h('div.pbar-inner', { 'data-hero': side },
       heroArt(p.heroId),
+      isMe ? emoteButton() : null,
       h('div.pinfo',
         h('div.row', avatarEl(p.avatar, 24), h('b', p.username), h('span.muted.small', hero?.name || '')),
         h('div.hpbar', { role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': hp, 'aria-label': `Vida de ${p.username}` },
           h('div.hpfill', { style: { width: Math.max(0, Math.min(100, hp / max * 100)) + '%' } }), h('span.hptext', `❤ ${Math.max(0, hp)} / ${max}`)),
         h('div.small.status' + (isMe ? '' : view.opp.confirmed ? '.ok' : ''), status)),
       isMe ? null : h('div.opp-hand', { title: 'Cartas en la mano del rival' }, h('div.cardback.back-' + (COSMETIC_BY_ID[view.opp.cardBack]?.style || 'classic')), `x${view.opp.handCount}`));
+  }
+
+  // ---------- emotes ----------
+  const EMOTE_LABEL = { happy: 'Cara feliz', sad: 'Cara triste', angry: 'Cara enfadada' };
+  let emoteOpen = false;
+  function emoteButton() {
+    const menu = h('div.emote-menu' + (emoteOpen ? '.open' : ''), { role: 'menu' },
+      Object.keys(EMOTE_LABEL).map(k => h('button.emote-pick', { type: 'button', role: 'menuitem', title: EMOTE_LABEL[k], 'aria-label': EMOTE_LABEL[k],
+        onclick: async ev => { ev.stopPropagation(); emoteOpen = false; menu.classList.remove('open');
+          const r = await send('match:emote', { matchId: view.matchId, emote: k }); if (!r.ok) toast(r.error, 'error'); }, html: artImg('emote_' + k, { bg: false }) })));
+    return h('div.emote-wrap',
+      h('button.emote-btn', { type: 'button', title: 'Emotes', 'aria-label': 'Enviar un emote', disabled: view.phase === 'over',
+        onclick: ev => { ev.stopPropagation(); emoteOpen = !emoteOpen; menu.classList.toggle('open', emoteOpen); } }, '😀'),
+      menu);
+  }
+  const closeEmotes = () => { if (emoteOpen) { emoteOpen = false; root.querySelectorAll('.emote-menu.open').forEach(m => m.classList.remove('open')); } };
+  document.addEventListener('click', closeEmotes);
+  function showEmote(side, key) {
+    const bar = side === view?.you ? el.meBar : el.oppBar;
+    const b = h('div.emote-bubble', { html: artImg('emote_' + key, { bg: false }), 'aria-label': `${side === view?.you ? 'Tú' : view?.opp.username}: ${EMOTE_LABEL[key]}` });
+    b.style.top = (bar.offsetTop + bar.offsetHeight / 2) + 'px';
+    b.style.left = (bar.offsetLeft + 62) + 'px';
+    root.querySelectorAll(`.emote-bubble[data-side="${side}"]`).forEach(x => x.remove());
+    b.dataset.side = side;
+    wrap.querySelector('.match-main').append(b);
+    setTimeout(() => b.remove(), 2600);
   }
 
   function renderBoard() {
@@ -193,7 +223,7 @@ export function renderMatch(root) {
       !v.ok ? h('div.warn.small', v.reason) : null,
       h('div.row.btnrow', logToggle, prep && pending.length ? h('button.btn.small', { onclick: () => { pending = []; selected = null; render(); } }, 'Deshacer') : null, confirmBtn,
         h('button.btn.small.danger', { onclick: surrender, disabled: view.phase === 'over', 'aria-label': 'Rendirse' }, h('span.tfull', 'Rendirse'), h('span.tshort', '🏳'))),
-      animating ? h('button.btn.small', { onclick: () => { skip = true; } }, 'Saltar animación ⏭') : null);
+      animating ? h('button.btn.small.skip-btn', { onclick: () => { skip = true; }, 'aria-label': 'Saltar animación' }, h('span.tfull', 'Saltar animación '), '⏭') : null);
     clear(el.meBar).append(heroBar(view.you, true), actions);
     tickClock();
   }
@@ -271,6 +301,7 @@ export function renderMatch(root) {
     applyState(s);
   }));
   offs.push(on('match:combat', c => playCombat(c)));
+  offs.push(on('match:emote', e => { if (e.matchId === view?.matchId) showEmote(e.side, e.emote); }));
   offs.push(on('match:over', o => { if (animating) queuedOver = o; else showOver(o); }));
 
   function flash(uid, cls, text) {
@@ -284,6 +315,19 @@ export function renderMatch(root) {
     if (!t) return;
     t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit');
     const f = h('span.float.big', text); t.append(f); setTimeout(() => f.remove(), 1000);
+  }
+  // Foco: quién ataca (dorado) y a quién (rojo). Se mantiene mientras dura el golpe.
+  const slotOf = uid => el.board.querySelector(`[data-uid="${CSS.escape(uid)}"]`)?.closest('.slot') || null;
+  function clearSpot() {
+    root.querySelectorAll('.striker, .struck, .healer').forEach(x => x.classList.remove('striker', 'struck', 'healer'));
+    el.board.querySelectorAll('.lane.target-lane').forEach(x => x.classList.remove('target-lane'));
+  }
+  function spot(src, target, targetSide, { cls = 'struck', lane } = {}) {
+    clearSpot();
+    slotOf(src)?.classList.add('striker');
+    if (target === 'hero') root.querySelector(`[data-hero="${targetSide}"]`)?.classList.add('struck');
+    else if (target) slotOf(target)?.classList.add(cls);
+    if (lane != null) el.board.querySelector(`.lane[data-lane="${lane}"]`)?.classList.add('target-lane');
   }
   const findUnit = (side, uid) => { for (const l of disp.lanes[side]) { const u = l.find(x => x.uid === uid); if (u) return u; } return null; };
 
@@ -303,11 +347,12 @@ export function renderMatch(root) {
       if (!alive) return;
       switch (e.t) {
         case 'lane':
+          clearSpot();
           el.board.querySelectorAll('.lane').forEach(x => x.classList.toggle('active', Number(x.dataset.lane) === e.lane));
           addLog(`Carril ${e.lane + 1}`, 'lg-lane');
           await wait(350); break;
         case 'buff':
-          addLog(`${cap(label(e.src, e.side))} arenga a su compañero ${unitName(e.target)}: +${e.amount} de ataque.`);
+          addLog(e.bond ? `${cap(label(e.src, e.side))} se crece con su compinche: +${e.amount} de ataque.` : `${cap(label(e.src, e.side))} arenga a su compañero ${unitName(e.target)}: +${e.amount} de ataque.`);
           if (!skip) flash(e.target, 'buffed', `+${e.amount}⚔`); await wait(350); break;
         case 'heal': {
           const u = findUnit(e.side, e.target); if (u) u.hp = e.hpAfter;
@@ -316,17 +361,56 @@ export function renderMatch(root) {
         }
         case 'hit': {
           const who = cap(label(e.src, e.side));
+          const tag = e.mortar ? ' (Mortero)' : e.broadside ? ' (Andanada)' : e.cleave ? ' (Barrido)' : e.pierce ? ' (Arpón)' : e.execute ? ' (Verdugo)' : e.step === 'ambush' ? ' (Emboscada)' : '';
+          const ranged = e.srcLane != null && e.srcLane !== e.lane;
           if (e.target === 'hero') {
             disp.hp[e.targetSide] = e.heroHp;
-            addLog(`${who} golpea ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe de ' + view.opp.username}: −${e.dmg}${e.raid ? ' (Saqueo)' : ''}.`, e.targetSide === view.you ? 'bad' : 'good');
-            if (!skip) { renderBars(); flash(e.src, 'attacking'); flashHero(e.targetSide, `−${e.dmg}`); }
+            addLog(`${who} golpea ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe de ' + view.opp.username}: −${e.dmg}${e.raid ? ' (Saqueo)' : ''}${tag}.`, e.targetSide === view.you ? 'bad' : 'good');
+            if (!skip) { renderBars(); spot(e.src, 'hero', e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, 'attacking'); flashHero(e.targetSide, `−${e.dmg}`); }
           } else {
             const u = findUnit(e.targetSide, e.target); if (u) u.hp = e.hpAfter;
-            addLog(`${who} golpea a ${label(e.target, e.targetSide)}: −${e.dmg}${e.pierce ? ' (Arpón)' : ''}.`);
-            if (!skip) { renderBoard(); flash(e.src, 'attacking'); flash(e.target, 'damaged', `−${e.dmg}`); }
+            addLog(`${who} golpea a ${label(e.target, e.targetSide)}: −${e.dmg}${tag}.`);
+            if (!skip) { renderBoard(); spot(e.src, e.target, e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, ranged ? 'shooting' : 'attacking'); flash(e.target, 'damaged', `−${e.dmg}`); }
           }
-          await wait(520); break;
+          await wait(ranged ? 620 : 560); break;
         }
+        case 'ambush':
+          addLog('¡Emboscada! Alguien golpea antes de tiempo.');
+          if (!skip) banner('¡Emboscada!', 900); await wait(300); break;
+        case 'lifesteal': {
+          const u = findUnit(e.side, e.uid); if (u) u.hp = e.hpAfter;
+          addLog(`${cap(label(e.uid, e.side))} bebe sangre y recupera ${e.amount}.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'healed', `+${e.amount}❤`); } await wait(300); break;
+        }
+        case 'poisoned': {
+          const u = findUnit(e.side, e.uid); if (u) u.poison = e.amount;
+          addLog(`☣ ${cap(label(e.uid, e.side))} queda envenenado (−${e.amount} al final de cada ronda).`);
+          if (!skip) { renderBoard(); flash(e.uid, 'poisoned', '☣'); } await wait(250); break;
+        }
+        case 'poison': {
+          const u = findUnit(e.side, e.uid); if (u) u.hp = e.hpAfter;
+          addLog(`☣ El veneno consume a ${label(e.uid, e.side)}: −${e.dmg}.`);
+          if (!skip) { clearSpot(); renderBoard(); flash(e.uid, 'damaged', `−${e.dmg}☣`); } await wait(400); break;
+        }
+        case 'thorns': {
+          const u = findUnit(e.targetSide, e.target); if (u) u.hp = e.hpAfter;
+          addLog(`${cap(label(e.src, e.side))} pincha a ${label(e.target, e.targetSide)}: −${e.dmg} (Pinchos).`);
+          if (!skip) { renderBoard(); spot(e.src, e.target, e.targetSide); flash(e.target, 'damaged', `−${e.dmg}`); } await wait(420); break;
+        }
+        case 'revive': {
+          const u = findUnit(e.side, e.uid); if (u) { u.hp = e.hpAfter; u.revived = true; }
+          addLog(`💀 ${cap(label(e.uid, e.side))} se levanta de entre los muertos.`, 'reveal');
+          if (!skip) { renderBoard(); flash(e.uid, 'healed', '💀 1❤'); } await wait(600); break;
+        }
+        case 'avenge': {
+          const u = findUnit(e.side, e.uid); if (u) u.atk = e.atk;
+          addLog(`${cap(label(e.uid, e.side))} jura venganza: ataque ${e.atk}.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'buffed', `+${e.amount}⚔`); } await wait(400); break;
+        }
+        case 'plunder':
+          disp.hp[e.side] = e.heroHp;
+          addLog(`💰 Botín de ${label(e.uid, e.side)}: ${e.side === view.you ? 'tu héroe' : 'el héroe rival'} recupera ${e.amount}.`, e.side === view.you ? 'good' : 'bad');
+          if (!skip) { renderBars(); flashHero(e.side, `+${e.amount}❤`); } await wait(420); break;
         case 'death':
           addLog(`☠ ${cap(label(e.uid, e.side))}: eliminado.`, 'death');
           if (!skip) flash(e.uid, 'dying');
@@ -357,6 +441,7 @@ export function renderMatch(root) {
       }
     }
     el.board.querySelectorAll('.lane').forEach(x => x.classList.remove('active'));
+    clearSpot();
     render();
     await wait(700);
     animating = false; skip = false; disp = null;
@@ -415,5 +500,5 @@ export function renderMatch(root) {
   })();
   clockT = setInterval(tickClock, 500);
 
-  return () => { alive = false; clearInterval(clockT); offs.forEach(f => f()); };
+  return () => { alive = false; clearInterval(clockT); offs.forEach(f => f()); document.removeEventListener('click', closeEmotes); };
 }
