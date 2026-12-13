@@ -1,0 +1,112 @@
+// ============================================================
+// TRIPULACIONES BOT (modo sin conexión) Y SU INTELIGENCIA
+// La IA solo usa lo que vería un jugador: su mano, su tablero y el
+// tablero ya revelado del rival. No hace trampas.
+// ============================================================
+import { CARD_BY_ID } from './cards.js';
+import { applyPlacements } from './formation.js';
+import { resolveCombat } from './combat.js';
+
+const rep = (id, n) => Array(n).fill(id);
+
+export const CREWS = [
+  {
+    id: 'bot_borrachos', stars: 1, name: 'Los Grumetes Borrachos', captain: 'Capitán Rata Tuerta', heroId: 'h_anclas',
+    desc: 'Medio ahogados en ron desde el desayuno. Colocan cartas a ciegas y a veces se olvidan de jugar.',
+    deck: [...rep('c_grumete', 2), ...rep('c_mono', 2), ...rep('c_loro', 2), ...rep('c_marinero', 2), ...rep('c_cocinero', 2), ...rep('c_artillera', 2), ...rep('c_tuerto', 2), 'c_cangrejo'],
+    ai: { samples: 1, noise: 30, skip: .35 },
+  },
+  {
+    id: 'bot_cangrejo', stars: 2, name: 'La Cofradía del Cangrejo', captain: 'Capitana Uñas Negras', heroId: 'h_marearoja',
+    desc: 'Tozudos y acorazados. No atacan mucho, pero cuesta horrores tumbarlos.',
+    deck: [...rep('c_cangrejo', 2), ...rep('c_cocinero', 2), ...rep('c_marinero', 2), ...rep('c_contramaestre', 2), ...rep('c_loro', 2), ...rep('c_cirujana', 2), ...rep('c_artillera', 2), 'c_grumete'],
+    ai: { samples: 8, noise: 10, skip: .1 },
+  },
+  {
+    id: 'bot_niebla', stars: 3, name: 'Los Degolladores de la Niebla', captain: 'Silas el Mudo', heroId: 'h_barbaferro',
+    desc: 'Aparecen entre la bruma y van directos a tu garganta. Mucho daño, poca vida.',
+    deck: ['c_corsaria', ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_marinero', 2), ...rep('c_loro', 2)],
+    ai: { samples: 40, noise: 4, skip: 0 },
+  },
+  {
+    id: 'bot_tormenta', stars: 4, name: 'Los Hijos de la Tormenta', captain: 'Capitana Sangre Salada', heroId: 'h_brujula',
+    desc: 'Veteranos que calculan cada abordaje y aguantan castigo: su capitana empieza con 24 de vida.',
+    deck: [...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_loro'],
+    ai: { samples: 150, noise: 1, skip: 0, foresight: true }, hp: 24,
+  },
+  {
+    id: 'bot_galeon', stars: 5, name: 'El Galeón Maldito', captain: 'El Ahogado', heroId: 'h_barbaferro',
+    desc: 'Muertos que no olvidan. Piensan por delante, llevan una legendaria y su capitán empieza con 30 de vida.',
+    deck: ['c_galeon', 'c_sirena', ...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_artillera'],
+    ai: { samples: 380, noise: 0, skip: 0, foresight: true }, hp: 30,
+  },
+];
+export const CREW_BY_ID = Object.fromEntries(CREWS.map(c => [c.id, c]));
+
+const unitOf = (cardId, uid) => {
+  const c = CARD_BY_ID[cardId];
+  return { uid, cardId, name: c.name, atk: c.atk, hp: c.hp, maxHp: c.hp, bff: c.bff, cost: c.cost, abilities: c.abilities };
+};
+const value = u => u.atk * 1.2 + u.hp + (u.abilities?.length || 0) * 1.5;
+
+// Genera una colocación aleatoria válida dentro de la energía disponible.
+function randomPlan(view, rnd) {
+  const hand = view.me.hand.map(h => ({ ...h, card: CARD_BY_ID[h.cardId] }));
+  for (let i = hand.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [hand[i], hand[j]] = [hand[j], hand[i]]; }
+  const lookup = uid => { const h = view.me.hand.find(x => x.uid === uid); return h ? unitOf(h.cardId, uid) : null; };
+  const plan = [];
+  let energy = view.me.energy;
+  for (const h of hand) {
+    if (h.card.cost > energy || rnd() < .15) continue;
+    const opts = [];
+    for (let L = 0; L < 5; L++) for (const pos of ['front', 'back']) {
+      const r = applyPlacements(view.me.board, [...plan, { uid: h.uid, lane: L, pos }], lookup);
+      if (r.ok) opts.push({ uid: h.uid, lane: L, pos });
+    }
+    if (!opts.length) continue;
+    plan.push(opts[Math.floor(rnd() * opts.length)]);
+    energy -= h.card.cost;
+  }
+  return plan;
+}
+
+// Puntúa una colocación simulando el combate contra lo que se ve del rival.
+function score(view, plan, foresight) {
+  const lookup = uid => { const h = view.me.hand.find(x => x.uid === uid); return h ? unitOf(h.cardId, uid) : null; };
+  const mine = applyPlacements(view.me.board, plan, lookup);
+  if (!mine.ok) return -Infinity;
+  const oppLanes = view.opp.board.map(l => l.map(u => ({ ...unitOf(u.cardId, u.uid), atk: u.atk, hp: u.hp, maxHp: u.maxHp })));
+  const scenarios = [oppLanes];
+  if (foresight) {
+    // El rival suele reforzar: prueba también un escenario con un marinero nuevo en cada carril vacío suyo.
+    scenarios.push(oppLanes.map((l, i) => l.length ? l : [unitOf('c_marinero', 'hyp' + i)]));
+  }
+  let total = 0;
+  for (const opp of scenarios) {
+    const me = 0, op = 1;
+    const sides = [{ heroHp: view.me.hp, lanes: mine.lanes }, { heroHp: view.opp.hp, lanes: opp }];
+    const r = resolveCombat(sides);
+    const dmgDealt = view.opp.hp - r.sides[op].heroHp;
+    const dmgTaken = view.me.hp - r.sides[me].heroHp;
+    const myVal = r.sides[me].lanes.flat().reduce((a, u) => a + value(u), 0);
+    const opVal = r.sides[op].lanes.flat().reduce((a, u) => a + value(u), 0);
+    let s = dmgDealt * 3 - dmgTaken * 3.2 + myVal - opVal;
+    if (r.sides[op].heroHp <= 0) s += 1000;
+    if (r.sides[me].heroHp <= 0) s -= 1000;
+    total += s;
+  }
+  return total / scenarios.length + (mine.cost || 0) * .4;
+}
+
+// Decide las colocaciones de un bot para esta ronda.
+export function botPlan(view, aiCfg, rnd = Math.random) {
+  if (rnd() < (aiCfg.skip || 0)) return [];
+  let best = [], bestScore = -Infinity;
+  const n = Math.max(1, aiCfg.samples);
+  for (let i = 0; i < n; i++) {
+    const plan = randomPlan(view, rnd);
+    const s = (aiCfg.samples <= 1 ? 0 : score(view, plan, aiCfg.foresight)) + (rnd() - .5) * 2 * (aiCfg.noise || 0);
+    if (s > bestScore) { bestScore = s; best = plan; }
+  }
+  return best;
+}

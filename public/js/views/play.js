@@ -1,4 +1,6 @@
-import { store, h, clear, on, request, toast, api, avatarEl, busy } from '../core.js';
+import { store, h, clear, on, request, toast, api, avatarEl, busy, heroArt } from '../core.js';
+import { CREWS } from '/shared/bots.js';
+import { startBotMatch } from '../offline.js';
 
 export async function renderPlay(root) {
   const offs = [];
@@ -91,7 +93,15 @@ export async function renderPlay(root) {
   offs.push(on('room', drawPrivate));
   offs.push(on('friends', () => { if (store.room) drawPrivate(); }));
 
-  clear(root).append(h('div.play', h('h1.title.sm', '¡A las armas!'), h('div.grid2', pub, priv),
+  const bots = h('section.panel.bots',
+    h('h2', 'Sin conexión: batallas contra bots'),
+    h('p.muted.small', 'Practica contra tripulaciones controladas por el juego, de más fácil a más difícil. Se juega con tu mazo activo y no dan doblones ni puntos.'),
+    h('div.crew-list', CREWS.map(c => h('div.crew',
+      heroArt(c.heroId),
+      h('div.crew-info', h('div.crew-stars', '★'.repeat(c.stars) + '☆'.repeat(5 - c.stars)), h('b', c.name), h('div.small.muted', c.captain), h('p.small', c.desc)),
+      h('button.btn.gold', { onclick: e => busy(e.target, () => startBotMatch(c.id)) }, 'Zarpar')))));
+
+  clear(root).append(h('div.play', h('h1.title.sm', '¡A las armas!'), h('div.grid2', pub, priv), bots,
     h('section.panel.rules-mini', h('h2', 'Cómo se juega'),
       h('ol',
         h('li', 'Cada ronda recibes energía y cartas. Colócalas en los 5 carriles; tu rival no ve las nuevas.'),

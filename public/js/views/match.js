@@ -3,12 +3,15 @@
 import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, heroArt, avatarEl, prefs, refreshMe } from '../core.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
+import { offlineRequest, startBotMatch, currentCrewId, leaveOffline } from '../offline.js';
+import { CREW_BY_ID } from '/shared/bots.js';
 import { applyPlacements, canJoinLane } from '/shared/formation.js';
 
 const REASON = { ko: 'Héroe derrotado', double_ko: 'Los dos héroes cayeron a la vez', max_rounds: 'Límite de rondas alcanzado', abandon: 'Abandono por desconexión', surrender: 'Rendición' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function renderMatch(root) {
+  const send = (ev, data) => store.offline ? Promise.resolve(offlineRequest(ev, data)) : request(ev, data);
   let view = null;          // última vista del servidor
   let pending = [];         // [{ uid, lane, pos }] borrador local antes de confirmar
   let selected = null;      // uid de la carta seleccionada en la mano
@@ -106,7 +109,7 @@ export function renderMatch(root) {
   function heroBar(side, isMe) {
     const p = isMe ? view.me : view.opp;
     const hp = disp ? disp.hp[side] : p.hp;
-    const max = GAME_CONFIG.heroStartHp;
+    const max = p.maxHp || GAME_CONFIG.heroStartHp;
     const hero = HERO_BY_ID[p.heroId];
     const status = isMe
       ? (view.phase === 'prep' ? (view.me.confirmed ? '🔒 Formación bloqueada — esperando al rival' : 'Prepara tu formación') : view.phase === 'combat' ? '⚔ Combate' : '')
@@ -236,13 +239,13 @@ export function renderMatch(root) {
     if (!v.ok) return toast(v.reason, 'error');
     if (!pending.length && view.me.hand.length && !(await confirmBox('Confirmar sin cartas', 'No has colocado ninguna carta nueva. ¿Confirmar igualmente?', 'Confirmar'))) return;
     btn.disabled = true;
-    const r = await request('match:confirm', { matchId: view.matchId, placements: pending.map(({ uid, lane, pos }) => ({ uid, lane, pos })) });
+    const r = await send('match:confirm', { matchId: view.matchId, placements: pending.map(({ uid, lane, pos }) => ({ uid, lane, pos })) });
     if (!r.ok) { btn.disabled = false; toast(r.error, 'error'); return; }
     selected = null;
   }
   async function surrender() {
     if (!(await confirmBox('Rendirse', 'Si te rindes perderás la partida. ¿Seguro?', 'Rendirme'))) return;
-    const r = await request('match:surrender', { matchId: view?.matchId });
+    const r = await send('match:surrender', { matchId: view?.matchId });
     if (!r.ok) toast(r.error, 'error');
   }
 
@@ -364,6 +367,8 @@ export function renderMatch(root) {
 
   async function showOver(o) {
     store.matchId = null;
+    const rematchCrew = o.mode === 'bot' ? currentCrewId() : null;
+    if (o.mode === 'bot') setTimeout(leaveOffline, 0);
     const title = o.result === 'win' ? '¡VICTORIA!' : o.result === 'loss' ? 'Derrota' : 'Empate';
     const rw = o.reward;
     const rank = rw && rw.before && rw.after ? `Posición: ${rw.before.pos ? '#' + rw.before.pos : '—'} → #${rw.after.pos} · Puntos: ${rw.before.points} → ${rw.after.points} (+${rw.rankPoints})` : '';
@@ -377,6 +382,7 @@ export function renderMatch(root) {
         h('div.result-summary',
           h('div', `Daño a héroes: tú infligiste ${totalDmg[op]}, recibiste ${totalDmg[me]}.`),
           h('div', `Personajes eliminados: tú ${kills[me]}, rival ${kills[op]}.`)),
+        o.mode === 'bot' ? h('div.reward', h('div.big', 'Partida de práctica'), h('div.small.muted', 'Las batallas contra bots no dan doblones ni puntos de temporada.')) :
         rw ? h('div.reward',
           h('div.big', `+${rw.coins} ● doblones`),
           h('div.small.muted', 'Cálculo: ', rw.formula),
@@ -384,17 +390,19 @@ export function renderMatch(root) {
           rank ? h('div.small', rank) : null) : h('div.warn', 'No se pudo registrar la recompensa. Si el problema sigue, avísanos.'),
         h('div.row.wrap.center',
           h('a.btn', { href: '#/inicio' }, 'Volver al menú'),
-          h('button.btn.gold', { onclick: async () => {
-            const r = await request('queue:join');
-            if (!r.ok) toast(r.error, 'error');
-            location.hash = '#/jugar';
-          } }, 'Volver a jugar')))));
+          o.mode === 'bot'
+            ? h('button.btn.gold', { onclick: () => { leaveOffline(); startBotMatch(rematchCrew); } }, 'Revancha')
+            : h('button.btn.gold', { onclick: async () => {
+              const r = await request('queue:join');
+              if (!r.ok) toast(r.error, 'error');
+              location.hash = '#/jugar';
+            } }, 'Volver a jugar')))));
     refreshMe().catch(() => {});
   }
 
   // ---------- arranque ----------
   (async () => {
-    const r = await request('match:state', { matchId: store.matchId });
+    const r = await send('match:state', { matchId: store.matchId });
     if (!alive) return;
     if (!r.ok) {
       clear(root).append(h('div.center-screen', h('div.panel', h('h2', 'No estás en ninguna partida'), h('p.muted', r.error),
