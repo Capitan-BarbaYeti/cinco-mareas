@@ -425,3 +425,66 @@ label.inline { display: inline-flex; align-items: center; gap: .3rem; font-weigh
 .legal { text-align: center; }
 
 .navlink[hidden] { display: none !important; }
+
+/* =====================================================================
+   PULIDO VISUAL v2: cartas con marco de madera y tablero de cubierta
+   ===================================================================== */
+.card {
+  background: linear-gradient(180deg, #3b2416, #24150c);
+  border: 2px solid #120a05; border-radius: 12px; padding: 4px; color: var(--parch);
+  box-shadow: 0 6px 14px rgba(0,0,0,.55), inset 0 0 0 2px var(--comun), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.card.r-rara { border-color: #120a05; box-shadow: 0 6px 14px rgba(0,0,0,.55), inset 0 0 0 2px var(--rara); }
+.card.r-epica { border-color: #120a05; box-shadow: 0 6px 14px rgba(0,0,0,.55), inset 0 0 0 2px var(--epica), 0 0 12px rgba(166,120,224,.35); }
+.card.r-legendaria { border-color: #120a05; box-shadow: 0 6px 14px rgba(0,0,0,.55), inset 0 0 0 2px var(--legendaria), 0 0 16px rgba(240,180,41,.5); }
+.card-art { aspect-ratio: 1.15; border-radius: 8px 8px 4px 4px; border: 2px solid #120a05; background: #10202c; position: relative; }
+.card-name {
+  position: relative; margin: -14px 6px 4px; padding: 3px 6px; text-align: center; z-index: 1;
+  background: linear-gradient(180deg, #f6e9c8, #dcc391); color: #2a1806; border: 2px solid #120a05; border-radius: 6px;
+  font-weight: 800; font-size: .9rem; box-shadow: 0 2px 4px rgba(0,0,0,.5);
+}
+.card-text { color: #e9dcbc; font-size: .76rem; padding: 0 .25rem; }
+.card-rarity { color: #c9b48a; opacity: .9; }
+.card-stats { padding: 0 2px 2px; }
+.stat {
+  display: inline-flex; align-items: center; gap: 2px; min-width: 2.3em; justify-content: center;
+  border: 2px solid #120a05; border-radius: 999px; font-size: .95rem; text-shadow: 0 1px 0 rgba(0,0,0,.6);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 2px 3px rgba(0,0,0,.5);
+}
+.stat.atk { background: linear-gradient(180deg, #e0563f, #8f2618); }
+.stat.hp { background: linear-gradient(180deg, #4cc27a, #1e6a3c); }
+.stat.hp.hurt { background: linear-gradient(180deg, #f0a040, #a85a12); }
+.card-cost { background: radial-gradient(circle at 35% 30%, #a8e0ff, #1d6fb8 60%, #0f3d68); border: 2px solid #120a05; box-shadow: 0 0 0 2px #cfeaff inset, 0 2px 4px rgba(0,0,0,.6); }
+.card-bff { background: linear-gradient(180deg, #ff6fa5, #c2185b); border: 2px solid #120a05; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.card.compact .card-name { margin: -10px 3px 3px; padding: 1px 3px; font-size: .72rem; border-width: 1.5px; }
+.card.locked { filter: grayscale(1) brightness(.55); }
+.card.selected { transform: translateY(-10px) scale(1.04); box-shadow: 0 0 0 3px var(--gold), 0 0 26px rgba(226,179,74,.8); }
+.card.pending { outline: 3px dashed #ffd75e; outline-offset: 1px; }
+.card-tag { bottom: auto; top: 30px; }
+
+/* Tablero: cubierta de barco */
+.board {
+  background:
+    linear-gradient(180deg, rgba(120,30,20,.18), transparent 42%, transparent 58%, rgba(30,80,140,.2)),
+    repeating-linear-gradient(90deg, #5a3a22 0 2px, transparent 2px 100%),
+    repeating-linear-gradient(0deg, #6e4628 0 26px, #5f3c22 26px 28px, #74492a 28px 54px, #5a3820 54px 56px);
+  background-size: auto, 20% 100%, auto;
+  border: 4px solid #2a170b; box-shadow: inset 0 0 40px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.6);
+}
+.lane { background: rgba(20,10,4,.28); border: 2px solid rgba(255,220,160,.12); box-shadow: inset 0 0 12px rgba(0,0,0,.45); }
+.lane.can { background: rgba(226,179,74,.16); border-color: var(--gold); }
+.lane-mid { border-top: 3px solid #2a170b; box-shadow: 0 -1px 0 rgba(255,220,160,.25); padding-top: .25rem; }
+.lane-num { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6d58a, #a8761c); color: #2a1806; border: 2px solid #120a05; font-family: var(--body); font-weight: 900; font-size: .9rem; }
+.slot.empty { border: 2px dashed rgba(255,220,160,.22); background: rgba(0,0,0,.18); color: rgba(255,220,160,.35); }
+.pbar, .panel { background: linear-gradient(180deg, rgba(74,46,28,.95), rgba(40,24,14,.96)), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 3px, transparent 3px 9px); }
+.pbar.opp { border-color: #8a3a2a; }
+.pbar.me { border-color: #3a6a8a; }
+.hpbar { border: 2px solid #120a05; height: 22px; box-shadow: inset 0 2px 4px rgba(0,0,0,.6); }
+.hpfill { background: linear-gradient(180deg, #ff7a63, #c0392b 55%, #8f2618); }
+.title { letter-spacing: 1px; }
+@media (max-width: 760px) {
+  .card.compact .card-name { font-size: .56rem; margin: -7px 1px 2px; padding: 0 2px; }
+  .stat { min-width: 1.9em; font-size: .7rem; border-width: 1.5px; }
+  .lane-num { font-size: .72rem; }
+}
+.card-stats { align-items: center; }
