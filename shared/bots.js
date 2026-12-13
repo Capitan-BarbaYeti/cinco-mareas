@@ -73,7 +73,7 @@ function randomPlan(view, rnd) {
 // Puntúa una colocación simulando el combate contra lo que se ve del rival.
 function score(view, plan, foresight) {
   const lookup = uid => { const h = view.me.hand.find(x => x.uid === uid); return h ? unitOf(h.cardId, uid) : null; };
-  const enrich = l => l.map(u => ({ ...unitOf(u.cardId, u.uid), atk: u.atk, hp: u.hp, maxHp: u.maxHp, poison: u.poison, revived: u.revived }));
+  const enrich = l => l.map(u => ({ ...unitOf(u.cardId, u.uid), atk: u.atk, hp: u.hp, maxHp: u.maxHp, poison: u.poison, revived: u.revived, stunned: u.stunned }));
   const mine = applyPlacements(view.me.board.map(enrich), plan, lookup);
   if (!mine.ok) return -Infinity;
   const oppLanes = view.opp.board.map(enrich);

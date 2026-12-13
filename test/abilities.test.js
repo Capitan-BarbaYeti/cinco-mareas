@@ -10,9 +10,9 @@ const U = (cardId, over = {}) => { const c = CARD_BY_ID[cardId]; return { uid: '
 const board = (lanes) => Array.from({ length: 5 }, (_, i) => lanes[i] || []);
 const run = (a, b, hpA = 20, hpB = 20) => resolveCombat([{ heroHp: hpA, maxHp: 20, lanes: board(a) }, { heroHp: hpB, maxHp: 20, lanes: board(b) }]);
 
-test('catálogo: 38 cartas, ids únicos y todas las habilidades existen', () => {
-  assert.equal(CARDS.length, 38);
-  assert.equal(new Set(CARDS.map(c => c.id)).size, 38);
+test('catálogo: 58 cartas, ids únicos y todas las habilidades existen', () => {
+  assert.equal(CARDS.length, 58);
+  assert.equal(new Set(CARDS.map(c => c.id)).size, 58);
   for (const c of CARDS) for (const a of c.abilities) assert.ok(ABILITIES[a.key], `${c.id}: ${a.key}`);
 });
 
@@ -92,4 +92,78 @@ test('los mazos con cartas nuevas siguen las reglas (máximo 1 legendaria)', () 
   const r = validateDeck(deck, null);
   assert.equal(r.ok, false);
   assert.deepEqual(r.errors, ['La Reina Calavera: máximo 1 copia(s) por mazo.']);
+});
+
+test('Mareas Malditas: Barril Sorpresa se transforma en una carta de coste 2 a 5 si sobrevive la ronda', () => {
+  const b = U('c_barril_sorpresa', { isNew: true });
+  let res = run({ 2: [b] }, {}, 20, 20);
+  const tr = res.events.find(e => e.t === 'transform');
+  assert.ok(tr, 'se transforma');
+  const c = CARD_BY_ID[tr.unit.cardId];
+  assert.ok(c.cost >= 2 && c.cost <= 5 && !c.token && c.id !== 'c_barril_sorpresa');
+  assert.equal(res.sides[0].lanes[2][0].cardId, c.id);
+  // Si muere en el combate, no se transforma
+  res = run({ 0: [U('c_barril_sorpresa')] }, { 0: [U('c_grumete')] });
+  assert.ok(!res.events.some(e => e.t === 'transform'));
+  // Con un compañero sin BFF, sale siempre una carta con BFF (el carril sigue siendo válido)
+  for (let i = 0; i < 60; i++) {
+    const r = run({ 1: [U('c_cangrejo'), U('c_barril_sorpresa')] }, {});
+    const t = r.events.find(e => e.t === 'transform');
+    assert.equal(CARD_BY_ID[t.unit.cardId].bff, true);
+  }
+});
+
+test('Mareas Malditas: Red, Esquiva, Doble golpe, Metralla, Cambiazo e Intimidar', () => {
+  // Red: el atrapado pierde su próximo ataque
+  const victim = U('c_cangrejo', { abilities: [] });
+  let res = run({ 0: [U('c_pescadora')] }, { 0: [victim] });
+  assert.ok(res.events.some(e => e.t === 'netted' && e.uid === victim.uid));
+  // Esquiva: el primer golpe no hace daño
+  const dod = U('c_escurridizo');
+  res = run({ 0: [U('c_marinero')] }, { 0: [dod] });
+  assert.equal(res.events.find(e => e.t === 'hit' && e.target === dod.uid).dmg, 0);
+  assert.equal(res.sides[1].lanes[0][0].hp, 1);
+  // Doble golpe
+  const dh = U('c_doshojas');
+  res = run({ 0: [dh] }, { 0: [U('c_cangrejo', { abilities: [] })] });
+  assert.equal(res.events.filter(e => e.t === 'hit' && e.src === dh.uid).length, 2);
+  // Metralla: también al de detrás
+  const behind = U('c_marinero');
+  res = run({ 0: [U('c_metralla')] }, { 0: [U('c_grumete'), behind] });
+  assert.ok(res.events.some(e => e.t === 'hit' && e.target === behind.uid && e.grapeshot));
+  // Cambiazo
+  const f = U('c_grumete'), bk = U('c_marinero');
+  res = run({ 0: [U('c_trilero')] }, { 0: [f, bk] });
+  assert.ok(res.events.some(e => e.t === 'swap' && e.front === bk.uid));
+  // Intimidar: el de delante pega 2 menos
+  const att = U('c_tuerto');
+  res = run({ 0: [U('c_domador')] }, { 0: [att] });
+  assert.equal(res.events.find(e => e.t === 'hit' && e.src === att.uid).dmg, 2);
+});
+
+test('Mareas Malditas: Frenesí, Testamento, Ultratumba, Vampiro, Desembarco y Taberna', () => {
+  const fz = U('c_cazarrecompensas');
+  let res = run({ 0: [fz] }, { 0: [U('c_grumete', { atk: 0 })] });
+  assert.equal(res.sides[0].lanes[0][0].atk, 5);
+  // Testamento
+  const old = U('c_testarudo'), pal = U('c_marinero', { bff: false });
+  res = run({ 0: [old, pal] }, { 0: [U('c_tuerto')] });
+  assert.ok(res.events.some(e => e.t === 'legacy' && e.uid === pal.uid && e.amount === 2));
+  // Ultratumba: sale un Esqueleto en su lugar
+  res = run({ 0: [U('c_enterrador', { hp: 1 })] }, { 0: [U('c_tuerto')] });
+  assert.equal(res.sides[0].lanes[0][0].cardId, 't_esqueleto');
+  assert.equal(res.sides[0].lanes[0][0].hp, 1);
+  // Vampiro
+  res = run({ 0: [U('c_condesa')] }, {}, 10, 20);
+  assert.ok(res.events.some(e => e.t === 'leech' && e.amount === 3));
+  assert.equal(res.sides[0].heroHp, 13);
+  // Desembarco solo la ronda en que entra
+  res = run({ 4: [U('c_infante', { isNew: true })] }, { 4: [U('c_cangrejo', { abilities: [] })] });
+  assert.ok(res.events.some(e => e.t === 'landing' && e.dmg === 1));
+  res = run({ 4: [U('c_infante')] }, { 4: [U('c_cangrejo', { abilities: [] })] });
+  assert.ok(!res.events.some(e => e.t === 'landing'));
+  // Taberna
+  const hurt = U('c_marinero', { hp: 1 });
+  res = run({ 1: [U('c_tabernero')], 2: [hurt] }, {});
+  assert.ok(res.events.some(e => e.t === 'tavern' && e.uid === hurt.uid));
 });

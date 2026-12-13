@@ -510,6 +510,66 @@ const ART = {
   kraken_av: { draw: () => SUBJ.kraken() },
 };
 
+// ---------- Expansión "Mareas Malditas": objetos y criaturas ----------
+const PROPS2 = {
+  net: `<path d="M70 86 L114 70 L118 112 L80 120Z" fill="#c9b07a" fill-opacity=".35" ${st(1.8)}/><path d="M76 92 L116 80 M78 100 L117 90 M79 108 L118 100 M84 86 L90 118 M94 82 L100 118 M104 76 L110 116" stroke="#c9b07a" stroke-width="1.6"/><circle cx="112" cy="74" r="3" fill="#d24a2a" ${st(1)}/><circle cx="82" cy="118" r="3" fill="#d24a2a" ${st(1)}/>`,
+  mug: `<path d="M88 92 L108 92 L106 120 L90 120Z" fill="#8a5a2a" ${st(2)}/><path d="M108 98 Q118 100 116 108 Q114 114 106 114" fill="none" ${st(2.4)}/><path d="M86 92 Q90 82 98 86 Q104 80 110 88 L110 94 L86 94Z" fill="#f2ead2" ${st(1.6)}/><path d="M92 100 V116 M98 100 V116 M104 100 V116" stroke="#5a3a1a" stroke-width="1.6"/>`,
+  shovel: `<path d="M98 120 L106 40" stroke="#5a3a20" stroke-width="5" stroke-linecap="round"/><path d="M100 30 L114 32 L112 52 L104 58 L96 50Z" fill="${P.steelD}" ${st(1.8)}/><path d="M100 44 l8 2" stroke="#3a2a1a" stroke-width="2"/>`,
+  cups: `<path d="M74 112 L82 98 L90 112Z M90 112 L98 98 L106 112Z M106 112 L114 98 L122 112Z" fill="#9a6a3a" ${st(1.6)}/><circle cx="98" cy="116" r="2.6" fill="#e8e0c8" ${st(.8)}/><path d="M70 114 H122" ${st(2)}/>`,
+  swords2: `<path d="M84 110 Q112 74 104 30 Q98 66 80 104Z" fill="${P.steel}" ${st(1.8)}/><path d="M76 104 h16 l2 6 h-20z" fill="${P.gold}" ${st(1.4)}/><path d="M36 110 Q8 74 16 30 Q22 66 40 104Z" fill="${P.steel}" ${st(1.8)}/><path d="M28 104 h16 l2 6 h-20z" fill="${P.gold}" ${st(1.4)}/><path d="M104 46 l3 6 M16 46 l-3 6" stroke="${P.blood2}" stroke-width="2"/>`,
+  knuckles: `<path d="M84 100 L110 96 L112 110 L86 114Z" fill="#c48e66" ${st(1.8)}/><path d="M86 98 L110 94 L110 100 L86 104Z" fill="${P.gold}" ${st(1.4)}/><circle cx="90" cy="100" r="2" fill="${INK}"/><circle cx="98" cy="99" r="2" fill="${INK}"/><circle cx="106" cy="98" r="2" fill="${INK}"/><path d="M112 92 l4 -4 M114 100 l6 -1" stroke="${P.blood2}" stroke-width="2"/>`,
+  poster: `<path d="M80 74 L114 70 L118 112 L84 116Z" fill="#e2d2a2" ${st(1.8)}/><text x="99" y="84" text-anchor="middle" font-size="7" font-family="Georgia" font-weight="bold" fill="${INK}" transform="rotate(-6 99 84)">SE BUSCA</text><rect x="90" y="86" width="16" height="16" fill="#8a6a4a" transform="rotate(-6 98 94)" ${st(1)}/><text x="101" y="110" text-anchor="middle" font-size="7" font-family="Georgia" fill="${P.blood2}" transform="rotate(-6 101 110)">100 ●</text>`,
+  cane: `<path d="M96 120 L102 70 Q104 62 96 62 Q90 62 90 68" fill="none" stroke="#6a4a2a" stroke-width="5" stroke-linecap="round"/><circle cx="91" cy="68" r="3" fill="${P.gold}" ${st(1)}/>`,
+  trident: `<path d="M100 120 L106 24" stroke="#3a6a6a" stroke-width="4.5" stroke-linecap="round"/><path d="M94 30 L96 14 L100 26 L106 8 L110 26 L116 14 L116 32 Q106 40 94 30Z" fill="${P.gold}" ${st(1.6)}/>`,
+  fangs: `<path d="M54 76 L56 81 L58 76Z M62 76 L64 81 L66 76Z" fill="#f4ecd8" stroke="${INK}" stroke-width=".7"/>`,
+  shellcrown: `<path d="M34 34 L40 18 L48 28 L54 12 L60 26 L66 12 L72 28 L80 18 L86 34 Q60 28 34 34Z" fill="#e8b8a0" ${st(1.8)}/><path d="M40 18 L42 28 M54 12 L56 26 M66 12 L64 26 M80 18 L78 28" stroke="#b07060" stroke-width="1.2"/><circle cx="60" cy="30" r="3" fill="#7ad0d0" ${st(1)}/><circle cx="46" cy="32" r="2" fill="#f2ead2" ${st(.8)}/><circle cx="74" cy="32" r="2" fill="#f2ead2" ${st(.8)}/>`,
+  sharkfin: `<path d="M6 96 L22 70 L30 96Z" fill="#5a6a72" ${st(1.8)}/><path d="M22 70 L30 96 L24 96Z" fill="#3a464e"/>`,
+  flames: `<path d="M84 120 Q80 104 88 98 Q90 108 94 104 Q92 92 100 86 Q104 98 108 96 Q114 104 112 120Z" fill="#e8742a" ${st(1.6)}/><path d="M92 120 Q90 110 96 106 Q98 112 102 110 Q106 114 104 120Z" fill="#ffd27a"/>`,
+  chainshot: `<circle cx="16" cy="40" r="5" fill="#2a2a2a" ${st(1.4)}/><circle cx="34" cy="28" r="5" fill="#2a2a2a" ${st(1.4)}/><path d="M20 37 L30 31" stroke="#6a6a6a" stroke-width="2" stroke-dasharray="2 1.5"/><circle cx="96" cy="24" r="3" fill="#2a2a2a"/><circle cx="104" cy="34" r="2.4" fill="#2a2a2a"/><circle cx="88" cy="36" r="2" fill="#2a2a2a"/>`,
+};
+const SUBJ2 = {
+  mysterybarrel: () => `<circle cx="60" cy="66" r="44" fill="#ffd27a" opacity=".25"/>` + SUBJ.barrel().replace(/<path d="M42 64 L78 62[\s\S]*?<\/path>|<path d="M42 64 L78 62 L80 82 L44 84Z"[^>]*\/>[\s\S]*?fill="#b8a77c"\/>/, '') +
+    `<path d="M42 62 L78 60 L80 84 L44 86Z" fill="#e8d8a8" ${st(1.6)}/><text x="61" y="81" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="22" fill="#b03a2a" stroke="${INK}" stroke-width="1.2" paint-order="stroke">?</text>` +
+    `<path d="M14 30 l4 4 l-4 4 l-4 -4z M104 40 l3 3 l-3 3 l-3 -3z M100 96 l4 4 l-4 4 l-4 -4z" fill="#ffe08a" ${st(.8)}/>`,
+  grapeshot: () => SUBJ.carronade() + PROPS2.chainshot,
+  octopus: () => SUBJ.kraken().replace(/#6a3446/g, '#c0502a').replace(/#3a1a26/g, '#7a2a14').replace(/#5a2a3a/g, '#a8401f').replace(/#9a6a7a/g, '#e08a5a').replace(/#c49aa0/g, '#f4c0a0').replace(/#d6b04a/g, '#f2e6b0'),
+  skeleton: () => `<path d="M20 120 L28 98 L46 92 L60 100 L74 92 L92 98 L100 120Z" fill="#2a2a30" ${st()}/>
+    <path d="M44 96 L76 96 M44 104 L76 104 M46 112 L74 112 M60 96 V120" stroke="${P.bone}" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M52 80 L68 80 L68 92 L52 92Z" fill="${P.bone}" ${st(1.6)}/>
+    <path d="M36 52 Q36 26 60 26 Q84 26 84 52 Q84 66 74 72 L74 84 L46 84 L46 72 Q36 66 36 52Z" fill="${P.bone}" ${st(2.4)}/>
+    <path d="M66 27 Q84 30 84 52 Q84 66 74 72 L74 84 L68 84 Q78 60 66 27Z" fill="#b8a888"/>
+    <path d="M42 48 L56 46 L56 58 L44 60Z M64 46 L78 48 L76 60 L64 58Z" fill="${INK}"/><circle cx="50" cy="53" r="2" fill="#7ad0d0"/><circle cx="70" cy="53" r="2" fill="#7ad0d0"/>
+    <path d="M60 62 L56 70 H64Z" fill="${INK}"/><path d="M48 76 H72 M52 76 V83 M56 76 V83 M60 76 V83 M64 76 V83 M68 76 V83" ${st(1.4)}/>
+    <path d="M40 30 Q50 22 58 26" stroke="#3a6a3a" stroke-width="2.4" fill="none"/>
+    <path d="M86 96 Q112 70 104 30 Q98 64 80 92Z" fill="${P.steelD}" ${st(1.6)}/><path d="M78 92 h12 l1 5 h-14z" fill="#6a4a2a" ${st(1.2)}/>`,
+};
+Object.assign(PROPS, PROPS2);
+Object.assign(SUBJ, SUBJ2);
+const ART2 = {
+  netter:     { scene: 'fog', draw: id => brute({ fem: true, skin: '#c89070', coat: '#3a5a5a', shirt: '#c8b88a', hat: 'bandana', hatC: '#a84a2a', longHair: true, hairC: '#3a2214', mouth: 'smirk', brow: 'scowl', eye: '#2a4a3a', face: 'gaunt', nose: 'crooked', earring: true, scars: ['cheek'] }, id) + PROPS.net },
+  slippery:   { scene: 'dusk', draw: id => brute({ skin: '#d0a07a', coat: '#7a3a2a', shirt: '#e0d0a8', hat: 'bandana', hatC: '#2a4a6a', hair: true, hairC: '#5a3018', mouth: 'smirk', brow: 'scowl', face: 'gaunt', nose: 'beak', earring: true }, id) + PROPS.knives },
+  barkeep:    { scene: 'ember', draw: id => brute({ skin: '#c08a68', coat: '#5a3a28', shirt: '#e8dcc0', bald: true, patch: true, beard: 'full', beardC: '#6a3a1a', mouth: 'sneer', goldTooth: true, brow: 'angry', face: 'wide', nose: 'broken', earring: true }, id) + PROPS.mug },
+  brawler:    { scene: 'blood', draw: id => brute({ skin: '#b07a52', coat: '#2e2620', shirt: false, hat: 'skullcap', hatC: '#8a2a1a', beard: 'stubble', stubble: true, mouth: 'roar', brow: 'mad', bloodshot: true, face: 'wide', nose: 'broken', scars: ['brow', 'lip'], strap: true, blood: true, tattoo: true }, id) + PROPS.knuckles },
+  grapeshot:  { scene: 'storm', draw: () => SUBJ.grapeshot() },
+  trickster:  { scene: 'night', draw: id => brute({ skin: '#c89a78', coat: '#3a2a4a', shirt: '#d8c8a0', hat: 'cap', hatC: '#5a2a5a', hair: true, hairC: '#1a1010', mouth: 'smirk', goldTooth: true, brow: 'scowl', eye: '#6a5a2a', face: 'gaunt', nose: 'beak', earring: true, chain: true }, id) + PROPS.cups },
+  snarler:    { scene: 'storm', draw: id => brute({ skin: '#a87a58', coat: '#3a3a2a', bald: true, mouth: 'roar', brow: 'mad', bloodshot: true, face: 'brute', nose: 'broken', tattoo: true, earTorn: true, scars: ['cheek'], warpaint: '#2a3a5a', beard: 'goatee', beardC: '#2a1a10' }, id) },
+  boarder:    { scene: 'dusk', draw: id => brute({ skin: '#c49068', coat: '#6a2a1a', shirt: '#d8c8a0', hat: 'bandana', hatC: '#2a2a2a', hair: true, hairC: '#3a2010', mouth: 'roar', brow: 'mad', face: 'brute', nose: 'crooked', strap: true, earring: true, stubble: true, beard: 'stubble' }, id) + PROPS.axe },
+  mysterybarrel: { scene: 'night', draw: () => SUBJ.mysterybarrel() },
+  gravedigger: { scene: 'night', draw: id => brute({ skin: '#a89c88', coat: '#2a2622', hat: 'hood', hatC: '#3a3630', mouth: 'grim', brow: 'scowl', eye: '#7a6a3a', face: 'gaunt', nose: 'beak', sick: true, old: true, beard: 'stubble', stubble: true }, id) + PROPS.shovel + PROPS.lantern.replace(/translate|98|92/g, m => m) },
+  oldman:     { scene: 'fog', draw: id => brute({ skin: '#c8a080', coat: '#4a3a2a', bald: true, beard: 'long', beardC: '#e8e4d8', mouth: 'grim', brow: 'angry', browC: '#e8e4d8', old: true, face: 'gaunt', nose: 'crooked', patch: true, wart: true }, id) + PROPS.cane },
+  duelist:    { scene: 'blood', draw: id => brute({ skin: '#d0a888', coat: '#1e1e2a', shirt: '#c8b8a0', hat: 'bicorne', hatC: '#141418', hair: true, hairC: '#2a1810', mouth: 'smirk', brow: 'scowl', eye: '#3a5a6a', face: 'gaunt', nose: 'beak', scars: ['cheek'], beard: 'goatee', beardC: '#2a1810' }, id) + PROPS.swords2 },
+  tamer:      { scene: 'deep', draw: id => PROPS.sharkfin + brute({ skin: '#a0704e', coat: '#2a4a4a', hat: 'tricorn', hatC: '#2a2a22', emblem: false, beard: 'full', beardC: '#1a1410', mouth: 'grim', brow: 'angry', face: 'brute', nose: 'broken', scars: ['brow'], strap: true, earring: true }, id) + PROPS.whip },
+  bounty:     { scene: 'ember', draw: id => brute({ skin: '#b88a62', coat: '#4a3020', hat: 'tricorn', hatC: '#3a2414', emblem: false, mouth: 'grim', brow: 'scowl', eye: '#5a4a2a', face: 'gaunt', nose: 'crooked', stubble: true, beard: 'stubble', scars: ['cheek'], chain: true }, id) + PROPS.poster },
+  countess:   { scene: 'blood', draw: id => brute({ fem: true, skin: '#e0ccc0', coat: '#6a1018', shirt: '#1a0a0e', hat: 'tricorn', hatC: '#1a0a0e', emblem: false, longHair: true, hairC: '#140808', mouth: 'smirk', brow: 'scowl', eye: '#a01a1a', face: 'gaunt', nose: 'beak', chain: true, earring: true }, id) + PROPS.fangs + `<path d="M48 76 L46 82" stroke="${P.blood2}" stroke-width="1.6"/>` },
+  tidewitch:  { scene: 'deep', draw: id => brute({ fem: true, skin: '#9ab0a0', coat: '#1e3a40', hat: 'hood', hatC: '#24525a', longHair: true, hairC: '#d8e0d0', mouth: 'smirk', brow: 'scowl', eye: '#7ae0d0', face: 'gaunt', nose: 'beak', old: true, chain: true }, id) + PROPS.trident },
+  octopus:    { scene: 'deep', draw: () => SUBJ.octopus() },
+  hellcook:   { scene: 'ember', draw: id => brute({ fem: true, skin: '#c48a6a', coat: '#e2d6c0', shirt: '#8a2a20', hat: 'skullcap', hatC: '#e8e0d0', longHair: true, hairC: '#6a1a0a', mouth: 'roar', brow: 'mad', face: 'wide', nose: 'crooked', blood: true, scars: ['cheek'], warpaint: '#2a1a14' }, id) + PROPS.flames + PROPS.cleaverBig },
+  dutchman:   { scene: 'night', draw: id => `<circle cx="60" cy="60" r="56" fill="#7ad0b0" opacity=".12"/>` + brute({ skin: '#8aa898', coat: '#1e3a34', shirt: '#4a6a5a', hat: 'tricorn', hatC: '#16302a', beard: 'long', beardC: '#3a6a4a', mouth: 'roar', brow: 'angry', eye: '#a8f0d0', deadEye: true, face: 'brute', nose: 'beak', sick: true, old: true, scars: ['cheek'], epaulettes: true, chain: true, rim: '#a8f0d0' }, id) + `<path d="M40 30 q-6 12 0 22 M82 32 q6 12 0 24 M52 96 q-4 10 2 20" stroke="#3a8a5a" stroke-width="2.6" fill="none"/>` + PROPS.hook },
+  calypso:    { scene: 'deep', draw: id => brute({ fem: true, skin: '#a87a5a', coat: '#1a4a5a', shirt: '#7ad0d0', longHair: true, hairC: '#1a5a5a', mouth: 'smirk', brow: 'scowl', eye: '#7ae0d0', face: 'gaunt', nose: 'crooked', chain: true, earring: true, warpaint: '#e8b8a0', rim: '#7ae0d0' }, id) + PROPS.shellcrown + PROPS.trident },
+  skeleton:   { scene: 'night', draw: () => SUBJ.skeleton() },
+};
+Object.assign(ART, ART2);
+
 export function vecSvg(key, { bg = true, size = 256 } = {}) {
   n++;
   const id = 'v' + n;

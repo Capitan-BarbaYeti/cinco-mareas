@@ -24,7 +24,7 @@ function shuffle(arr) {
 
 // Datos públicos de una unidad (lo que se ve en el tablero).
 function publicUnit(u) {
-  return { uid: u.uid, cardId: u.cardId, atk: u.atk, hp: u.hp, maxHp: u.maxHp, bff: u.bff, poison: u.poison || 0, revived: !!u.revived };
+  return { uid: u.uid, cardId: u.cardId, atk: u.atk, hp: u.hp, maxHp: u.maxHp, bff: u.bff, poison: u.poison || 0, revived: !!u.revived, stunned: !!u.stunned };
 }
 
 export const EMOTES = ['happy', 'sad', 'angry'];
@@ -152,7 +152,7 @@ export class Match {
       p.hand = p.hand.filter(c => !placed.has(c.uid));
     }
     const revealed = this.players.map(p => p.pending.lanes.map(l => l.map(u => ({ ...publicUnit(u), isNew: !!u.isNew }))));
-    const { sides, events } = resolveCombat(this.players.map(p => ({ heroHp: p.hp, maxHp: p.maxHp, lanes: p.pending.lanes })), this.cfg);
+    const { sides, events } = resolveCombat(this.players.map(p => ({ heroHp: p.hp, maxHp: p.maxHp, lanes: p.pending.lanes })), this.cfg, () => randomInt(0, 1_000_000_000) / 1_000_000_000);
     this.players.forEach((p, i) => { p.hp = sides[i].heroHp; p.board = sides[i].lanes; p.pending = null; });
     const outcome = checkOutcome(this.players.map(p => p.hp), round, this.cfg);
     const summary = {

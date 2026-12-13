@@ -74,3 +74,23 @@ Orden dentro de cada carril: Escolta (ya activa desde el principio) → Arenga, 
 | Inmortal | La primera vez que muere se levanta con 1 de vida (y se le quita el veneno). |
 | Veneno N | Los personajes que golpea pierden N de vida al final de cada ronda, hasta morir. |
 | Botín N | Cada vez que mata a un enemigo, tu héroe recupera N de vida (sin pasar del máximo). |
+
+## 5. Habilidades de la expansión «Mareas Malditas» (20 cartas)
+
+Orden: Desembarco (antes de todo) → por carril: Escolta, apoyos, Cambiazo e Intimidar, Andanada y Mortero, Emboscada, golpes de delante, de detrás y Doble golpe → final de ronda: Veneno, Crecimiento, Ron, Taberna y Sorpresa.
+
+| Habilidad | Efecto |
+|---|---|
+| Sorpresa | Si sobrevive a la ronda en la que está en el tablero, al final se rompe y se convierte en una carta al azar de coste 2 a 5 (si su compañero no tiene BFF, sale una con BFF para que el carril siga siendo válido). |
+| Cambiazo | Al empezar el combate de su carril, cambia de sitio a los dos enemigos de ese carril. |
+| Frenesí N | Cada vez que mata a un enemigo, +N de ataque para siempre. |
+| Esquiva | El primer golpe que recibe en cada ronda no le hace daño. |
+| Intimidar N | El enemigo de delante de su carril pega N menos en ese combate. |
+| Testamento | Al morir, su compañero de carril gana su ataque para siempre. |
+| Taberna N | Al final de la ronda cura N a su compañero y a tus personajes de los carriles de los lados. |
+| Metralla N | Cuando golpea al de delante, también hace N al de detrás. |
+| Desembarco N | La ronda en que entra en el tablero, inflige N al héroe enemigo (antes del combate). |
+| Ultratumba N | Al morir, en su lugar se levanta un Esqueleto N/N con BFF (ficha: no se colecciona). |
+| Vampiro | Cuando golpea al héroe enemigo, tu héroe se cura lo mismo. |
+| Doble golpe | Después de los golpes normales de su carril, vuelve a golpear. |
+| Red | Los personajes a los que hace daño pierden su próximo ataque. |

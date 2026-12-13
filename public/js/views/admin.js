@@ -290,13 +290,13 @@ export async function renderAdmin(root) {
     let state = null; // estado tras el último combate (para "Siguiente ronda")
     let n = 0;
     const unitOf = id => { const c = CARD_BY_ID[id]; return { uid: 'L' + (++n), cardId: id, name: c.name, atk: c.atk, hp: c.hp, maxHp: c.hp, bff: c.bff, abilities: c.abilities }; };
-    const readSides = () => [0, 1].map(s => ({ heroHp: Number(hp[s].value), maxHp: Number(hp[s].value), lanes: sel[s].map(([f, b]) => [f.value, b.value].filter(Boolean).map(unitOf)) }));
+    const readSides = () => [0, 1].map(s => ({ heroHp: Number(hp[s].value), maxHp: Number(hp[s].value), lanes: sel[s].map(([f, b]) => [f.value, b.value].filter(Boolean).map(id => ({ ...unitOf(id), isNew: true }))) }));
     const names = {};
     const describe = e => {
       const nm = uid => names[uid] ? `${names[uid].name} (${names[uid].side ? 'B' : 'A'})` : uid;
       switch (e.t) {
         case 'lane': return `— Carril ${e.lane + 1} —`;
-        case 'hit': return `${nm(e.src)} golpea a ${e.target === 'hero' ? 'héroe ' + (e.targetSide ? 'B' : 'A') : nm(e.target)}: −${e.dmg}${['mortar', 'broadside', 'cleave', 'pierce', 'execute', 'raid'].filter(k => e[k]).map(k => ' [' + k + ']').join('')}${e.step === 'ambush' ? ' [emboscada]' : ''}`;
+        case 'hit': return `${nm(e.src)} golpea a ${e.target === 'hero' ? 'héroe ' + (e.targetSide ? 'B' : 'A') : nm(e.target)}: −${e.dmg}${['mortar', 'broadside', 'cleave', 'pierce', 'execute', 'raid', 'grapeshot', 'dodged'].filter(k => e[k]).map(k => ' [' + k + ']').join('')}${e.step === 'ambush' ? ' [emboscada]' : ''}${e.step === 'double' ? ' [2º golpe]' : ''}`;
         case 'death': return `☠ ${nm(e.uid)} muere`;
         case 'buff': return `${nm(e.src)} da +${e.amount} ataque a ${nm(e.target)}`;
         case 'heal': return `${nm(e.src)} cura ${e.amount} a ${nm(e.target)}`;
@@ -312,6 +312,17 @@ export async function renderAdmin(root) {
         case 'revive': return `💀 ${nm(e.uid)} resucita con 1 de vida`;
         case 'avenge': return `${nm(e.uid)} se venga: ${e.atk} de ataque`;
         case 'plunder': return `💰 botín: héroe ${e.side ? 'B' : 'A'} +${e.amount}`;
+        case 'swap': return `🔀 ${nm(e.src)} da el cambiazo: ${nm(e.front)} pasa delante`;
+        case 'intimidate': return `😠 ${nm(e.src)} intimida a ${nm(e.target)} (−${e.amount})`;
+        case 'netted': return `🕸 ${nm(e.uid)} atrapado en la red`;
+        case 'stunned': return `🕸 ${nm(e.uid)} no ataca (red)`;
+        case 'frenzy': return `🔥 ${nm(e.uid)} frenesí: ${e.atk} de ataque`;
+        case 'legacy': return `📜 ${nm(e.uid)} hereda +${e.amount}`;
+        case 'summon': names[e.unit.uid] = { name: 'Esqueleto', side: e.side }; return `💀 se levanta un Esqueleto ${e.unit.atk}/${e.unit.hp}`;
+        case 'transform': names[e.unit.uid] = { name: CARD_BY_ID[e.unit.cardId].name, side: e.side }; return `🎁 el barril se convierte en ${CARD_BY_ID[e.unit.cardId].name}`;
+        case 'leech': return `🩸 héroe ${e.side ? 'B' : 'A'} +${e.amount} (vampiro)`;
+        case 'landing': return `⚓ desembarco de ${nm(e.uid)}: −${e.dmg} al héroe`;
+        case 'tavern': return `🍺 ${nm(e.src)} cura ${e.amount} a ${nm(e.uid)}`;
         case 'end': return `Fin: héroe A ${e.heroHp[0]} · héroe B ${e.heroHp[1]}`;
         default: return JSON.stringify(e);
       }

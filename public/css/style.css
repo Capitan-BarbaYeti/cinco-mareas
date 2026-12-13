@@ -890,3 +890,4 @@ code.big { font-size: 1.3rem; background: rgba(0,0,0,.4); padding: .2rem .5rem; 
 .auth-logo-full { display: block; width: 100%; max-width: 420px; height: auto; margin: -.5rem auto .3rem; filter: drop-shadow(0 8px 18px rgba(0,0,0,.7)); }
 .brand-emblem { width: 34px; height: 34px; border-radius: 50%; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
 .brand > span { font-family: var(--title); }
+.ubadge.net { color: #e8e0c8; right: 4px; bottom: 44px; }

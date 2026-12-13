@@ -21,14 +21,14 @@
 //  3. Final de ronda: Veneno, Crecimiento y Ron.
 // ============================================================
 import { GAME_CONFIG } from './config.js';
-import { abilityValue } from './cards.js';
+import { abilityValue, CARDS, CARD_BY_ID } from './cards.js';
 
 function ab(u, key) { return abilityValue(u, key); }
 
 // sides: [{ heroHp, maxHp?, lanes: [[unit, unit?] x5] }, {...}]
 // unit: { uid, cardId, name, atk, hp, maxHp, bff, abilities, poison?, revived? }
 // Devuelve un estado NUEVO (no muta la entrada) y la lista de eventos.
-export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
+export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) {
   const sides = inputSides.map(s => ({
     heroHp: s.heroHp, maxHp: s.maxHp,
     lanes: s.lanes.map(l => l.map(u => ({ ...u }))),
@@ -63,6 +63,7 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
 
   // Daño a una unidad con todos los modificadores defensivos.
   const damageUnit = (u, raw) => {
+    if (raw > 0 && ab(u, 'dodge') && !u.dodged) { u.dodged = true; u._dodgedNow = true; return 0; }
     const dmg = Math.max(0, raw - ab(u, 'shield') - (guardOf[u.uid] || 0));
     u.hp -= dmg;
     return dmg;
@@ -75,9 +76,14 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
     const before = target.hp;
     const total = raw + (wounded ? ab(attacker, 'execute') : 0);
     const dmg = damageUnit(target, total);
+    const dodged = !!target._dodgedNow; delete target._dodgedNow;
     const loc = where.get(target.uid);
     events.push({ t: 'hit', lane: loc ? loc.L : extra.lane, srcLane: where.get(attacker.uid)?.L, step: extra.step, side: aSide, src: attacker.uid,
-      targetSide: tSide, target: target.uid, dmg, hpAfter: target.hp, execute: wounded && ab(attacker, 'execute') > 0 || undefined, ...extra.flags });
+      targetSide: tSide, target: target.uid, dmg, hpAfter: target.hp, execute: wounded && ab(attacker, 'execute') > 0 || undefined, dodged: dodged || undefined, ...extra.flags });
+    if (ab(attacker, 'net') && dmg > 0 && target.hp > 0 && !target.stunned) {
+      target.stunned = true;
+      events.push({ t: 'netted', side: tSide, uid: target.uid });
+    }
     const ls = ab(attacker, 'lifesteal');
     if (ls && dmg > 0 && attacker.hp > 0 && attacker.hp < attacker.maxHp) {
       const amount = Math.min(Math.min(dmg, before > 0 ? before : dmg), attacker.maxHp - attacker.hp);
@@ -102,7 +108,7 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
       if (L < 0 || L >= NL) continue;
       for (let s = 0; s < 2; s++) {
         const lane = sides[s].lanes[L];
-        for (const u of lane) {
+        for (const u of [...lane]) {
           if (u.hp > 0 || u.dead) continue;
           if (ab(u, 'revive') && !u.revived) {
             u.revived = true; u.hp = 1; u.poison = 0;
@@ -112,6 +118,12 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
           u.dead = true;
           events.push({ t: 'death', lane: L, side: s, uid: u.uid });
           const k = u.killedBy;
+          if (k) {
+            const kl = where.get(k.uid);
+            const kU = kl ? sides[kl.s].lanes[kl.L].find(x => x.uid === k.uid) : null;
+            const fz = kU && isAlive(kU) ? ab(kU, 'frenzy') : 0;
+            if (fz) { kU.atk += fz; events.push({ t: 'frenzy', lane: kl.L, side: kl.s, uid: kU.uid, amount: fz, atk: kU.atk }); }
+          }
           if (k) {
             const killer = [...where.entries()].find(([uid]) => uid === k.uid);
             const kUnit = killer ? sides[killer[1].s].lanes[killer[1].L].find(x => x.uid === k.uid) : null;
@@ -132,6 +144,18 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
           if (av) {
             partner.atk += av;
             events.push({ t: 'avenge', lane: L, side: s, uid: partner.uid, amount: av, atk: partner.atk });
+          }
+          if (ab(u, 'legacy') && partner && isAlive(partner) && u.atk > 0) {
+            partner.atk += u.atk;
+            events.push({ t: 'legacy', lane: L, side: s, src: u.uid, uid: partner.uid, amount: u.atk, atk: partner.atk });
+          }
+          const sm = ab(u, 'summon');
+          if (sm) {
+            const tk = CARD_BY_ID.t_esqueleto;
+            const token = { uid: `${u.uid}~sk`, cardId: tk.id, name: tk.name, atk: sm, hp: sm, maxHp: sm, bff: true, abilities: [] };
+            lane.splice(lane.indexOf(u) + 1, 0, token);
+            where.set(token.uid, { s, L });
+            events.push({ t: 'summon', lane: L, side: s, src: u.uid, unit: { uid: token.uid, cardId: token.cardId, atk: sm, hp: sm, maxHp: sm, bff: true }, after: u.uid });
           }
         }
       }
@@ -161,7 +185,7 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
 
   const strike = (attacker, s, L, step, temp) => {
     const e = 1 - s;
-    const atk = attacker.atk + (temp[attacker.uid] || 0);
+    const atk = Math.max(0, attacker.atk + (temp[attacker.uid] || 0));
     const enemyAlive = sides[e].lanes[L].filter(isAlive);
     const target = enemyAlive[0] || null;
     return { s, e, attacker, atk, target, behind: enemyAlive[1] || null, step };
@@ -172,6 +196,8 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
     for (const h of hits) {
       if (h.target) {
         const { dmg, before } = unitStrike(h.attacker, h.s, h.target, h.e, h.atk, { lane: L, step: h.step });
+        const gs = ab(h.attacker, 'grapeshot');
+        if (gs && h.behind && isAlive(h.behind)) unitStrike(h.attacker, h.s, h.behind, h.e, gs, { lane: L, step: h.step, flags: { grapeshot: true } });
         if (ab(h.attacker, 'pierce') && h.target.hp <= 0 && h.behind) {
           const excess = Math.max(0, dmg - before); // daño sobrante
           if (excess > 0) unitStrike(h.attacker, h.s, h.behind, h.e, excess, { lane: L, step: h.step, flags: { pierce: true } });
@@ -181,6 +207,10 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
         sides[h.e].heroHp -= dmg;
         events.push({ t: 'hit', lane: L, srcLane: L, step: h.step, side: h.s, src: h.attacker.uid, targetSide: h.e,
           target: 'hero', dmg, heroHp: sides[h.e].heroHp, raid: ab(h.attacker, 'raid') > 0 });
+        if (dmg > 0 && ab(h.attacker, 'heroleech')) {
+          const amount = healHero(h.s, dmg);
+          if (amount > 0) events.push({ t: 'leech', side: h.s, uid: h.attacker.uid, amount, heroHp: sides[h.s].heroHp });
+        }
       }
       const cl = ab(h.attacker, 'cleave');
       if (cl && h.atk > 0) extraLanes = extraLanes.concat(splash(h.attacker, h.s, L, cl, 'cleave'));
@@ -189,6 +219,13 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
     for (const L2 of extraLanes) if (L2 < L) compact(L2); // carriles ya resueltos
   };
 
+  // Red: el personaje atrapado pierde este ataque y queda libre.
+  const stunCheck = (u, s, L) => {
+    if (!u.stunned) return false;
+    delete u.stunned;
+    events.push({ t: 'stunned', lane: L, side: s, uid: u.uid });
+    return true;
+  };
   const strikeStep = (L, step, temp) => {
     // 1) Calcular todos los golpes sobre el estado ANTERIOR al paso.
     const hits = [];
@@ -200,11 +237,21 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
       const key = `${attacker.uid}:${L}`;
       if (resolved.has(key)) continue; // nunca dos veces (Emboscada ya golpeó)
       resolved.add(key);
+      if (stunCheck(attacker, s, L)) continue;
       hits.push(strike(attacker, s, L, step, temp));
     }
     // 2) Aplicar todos a la vez.
     applyHits(L, hits);
   };
+
+  // Desembarco: los recién llegados golpean al héroe enemigo antes del combate
+  for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) for (const u of sides[s].lanes[L]) {
+    const ld = u.isNew ? ab(u, 'landing') : 0;
+    if (ld) {
+      sides[1 - s].heroHp -= ld;
+      events.push({ t: 'landing', lane: L, side: s, uid: u.uid, targetSide: 1 - s, dmg: ld, heroHp: sides[1 - s].heroHp });
+    }
+  }
 
   for (let L = 0; L < NL; L++) {
     const occupied = sides[0].lanes[L].filter(isAlive).length + sides[1].lanes[L].filter(isAlive).length;
@@ -236,6 +283,27 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
         }
       }
     }
+    // a1) Cambiazo e Intimidar
+    for (let s = 0; s < 2; s++) {
+      const e = 1 - s;
+      for (const u of sides[s].lanes[L].filter(isAlive)) {
+        if (ab(u, 'swap')) {
+          const en = sides[e].lanes[L].filter(isAlive);
+          if (en.length === 2) {
+            sides[e].lanes[L] = [en[1], en[0], ...sides[e].lanes[L].filter(x => !isAlive(x))];
+            events.push({ t: 'swap', lane: L, side: s, src: u.uid, targetSide: e, front: en[1].uid, back: en[0].uid });
+          }
+        }
+      }
+      for (const u of sides[s].lanes[L].filter(isAlive)) {
+        const im = ab(u, 'intimidate');
+        const f = sides[e].lanes[L].find(isAlive);
+        if (im && f) {
+          temp[f.uid] = (temp[f.uid] || 0) - im;
+          events.push({ t: 'intimidate', lane: L, side: s, src: u.uid, targetSide: e, target: f.uid, amount: im });
+        }
+      }
+    }
     // a2) Artillería: Andanada (lados) y Mortero (centro)
     let touched = [];
     for (let s = 0; s < 2; s++) {
@@ -261,12 +329,18 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
     // b) Emboscada: golpean antes que nadie (simultáneas entre sí)
     const amb = [];
     for (let s = 0; s < 2; s++) for (const u of sides[s].lanes[L]) {
-      if (isAlive(u) && ab(u, 'ambush')) { resolved.add(`${u.uid}:${L}`); amb.push(strike(u, s, L, 'ambush', temp)); }
+      if (isAlive(u) && ab(u, 'ambush')) { resolved.add(`${u.uid}:${L}`); if (!stunCheck(u, s, L)) amb.push(strike(u, s, L, 'ambush', temp)); }
     }
     if (amb.length) { events.push({ t: 'ambush', lane: L }); applyHits(L, amb); }
     // c-d) Delante   e-f) Detrás
     strikeStep(L, 'front', temp);
     strikeStep(L, 'back', temp);
+    // Doble golpe: los que lo tienen y siguen vivos golpean otra vez
+    const dbl = [];
+    for (let s = 0; s < 2; s++) for (const u of sides[s].lanes[L]) {
+      if (isAlive(u) && ab(u, 'double') && !stunCheck(u, s, L)) dbl.push(strike(u, s, L, 'double', temp));
+    }
+    if (dbl.length) applyHits(L, dbl);
     compact(L);
   }
   for (let L = 0; L < NL; L++) compact(L);
@@ -295,9 +369,39 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG) {
           u.hp += amount;
           events.push({ t: 'regen', lane: L, side: s, uid: u.uid, amount, hpAfter: u.hp });
         }
-        delete u.isNew; delete u.killedBy; delete u.dead;
       }
     }
+  }
+  // Taberna: cura al compañero y a los de los carriles de los lados
+  for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) for (const u of sides[s].lanes[L]) {
+    const tv = ab(u, 'tavern');
+    if (!tv || u.hp <= 0) continue;
+    const targets = [...sides[s].lanes[L].filter(x => x !== u), ...(sides[s].lanes[L - 1] || []), ...(sides[s].lanes[L + 1] || [])];
+    for (const t of targets) {
+      if (t.hp <= 0 || t.hp >= t.maxHp) continue;
+      const amount = Math.min(tv, t.maxHp - t.hp);
+      t.hp += amount;
+      events.push({ t: 'tavern', side: s, src: u.uid, uid: t.uid, amount, hpAfter: t.hp });
+    }
+  }
+  // Sorpresa: el barril que sobrevive se rompe y sale otra carta (coste 2 a 5)
+  for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) {
+    const lane = sides[s].lanes[L];
+    for (let i = 0; i < lane.length; i++) {
+      const u = lane[i];
+      if (u.hp <= 0 || !ab(u, 'surprise')) continue;
+      const partner = lane.find(x => x !== u);
+      let pool = CARDS.filter(c => c.cost >= 2 && c.cost <= 5 && !c.token && !c.abilities.some(a => a.key === 'surprise'));
+      if (partner && !partner.bff) pool = pool.filter(c => c.bff);
+      const c = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+      const nu = { uid: `${u.uid}~${c.id}`, cardId: c.id, name: c.name, atk: c.atk, hp: c.hp, maxHp: c.hp, bff: c.bff, abilities: c.abilities };
+      lane[i] = nu;
+      where.set(nu.uid, { s, L });
+      events.push({ t: 'transform', lane: L, side: s, uid: u.uid, unit: { uid: nu.uid, cardId: nu.cardId, atk: nu.atk, hp: nu.hp, maxHp: nu.maxHp, bff: nu.bff } });
+    }
+  }
+  for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) for (const u of sides[s].lanes[L]) {
+    delete u.isNew; delete u.killedBy; delete u.dead; delete u.dodged;
   }
   events.push({ t: 'end', heroHp: [sides[0].heroHp, sides[1].heroHp] });
   return { sides: sides.map(s => ({ heroHp: s.heroHp, lanes: s.lanes })), events };

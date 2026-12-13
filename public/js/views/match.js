@@ -116,6 +116,7 @@ export function renderMatch(root) {
     e.dataset.side = side;
     if (u.poison) e.append(h('span.ubadge', { title: `Envenenado: −${u.poison} al final de cada ronda` }, `☣${u.poison}`));
     if (u.revived) e.append(h('span.ubadge.ghost', { title: 'Ya ha vuelto de la muerte una vez' }, '💀'));
+    if (u.stunned) e.append(h('span.ubadge.net', { title: 'Atrapado en una red: pierde su próximo ataque' }, '🕸'));
     if (isPending) e.title = `${c.name}: pulsa para devolverla a la mano`;
     return e;
   }
@@ -362,6 +363,7 @@ export function renderMatch(root) {
   }
   const findUnit = (side, uid) => { for (const l of disp.lanes[side]) { const u = l.find(x => x.uid === uid); if (u) return u; } return null; };
 
+  const removedAt = {};
   async function playCombat(c) {
     animating = true; skip = !prefs.anim;
     view.phase = 'combat';
@@ -392,7 +394,7 @@ export function renderMatch(root) {
         }
         case 'hit': {
           const who = cap(label(e.src, e.side));
-          const tag = e.mortar ? ' (Mortero)' : e.broadside ? ' (Andanada)' : e.cleave ? ' (Barrido)' : e.pierce ? ' (Arpón)' : e.execute ? ' (Verdugo)' : e.step === 'ambush' ? ' (Emboscada)' : '';
+          const tag = e.dodged ? ' (¡lo esquiva!)' : e.mortar ? ' (Mortero)' : e.broadside ? ' (Andanada)' : e.cleave ? ' (Barrido)' : e.grapeshot ? ' (Metralla)' : e.pierce ? ' (Arpón)' : e.execute ? ' (Verdugo)' : e.step === 'ambush' ? ' (Emboscada)' : e.step === 'double' ? ' (segundo golpe)' : '';
           const ranged = e.srcLane != null && e.srcLane !== e.lane;
           if (e.target === 'hero') {
             disp.hp[e.targetSide] = e.heroHp;
@@ -438,6 +440,61 @@ export function renderMatch(root) {
           addLog(`${cap(label(e.uid, e.side))} jura venganza: ataque ${e.atk}.`);
           if (!skip) { renderBoard(); flash(e.uid, 'buffed', `+${e.amount}⚔`); } await wait(400); break;
         }
+        case 'swap': {
+          const L = disp.lanes[e.targetSide][e.lane];
+          disp.lanes[e.targetSide][e.lane] = [L.find(u => u.uid === e.front), L.find(u => u.uid === e.back), ...L.filter(u => u.uid !== e.front && u.uid !== e.back)].filter(Boolean);
+          addLog(`🔀 ${cap(label(e.src, e.side))} da el cambiazo: ${label(e.front, e.targetSide)} pasa delante.`);
+          if (!skip) { renderBoard(); spot(e.src, e.front, e.targetSide, { cls: 'struck' }); } await wait(600); break;
+        }
+        case 'intimidate':
+          addLog(`😠 ${cap(label(e.src, e.side))} intimida a ${label(e.target, e.targetSide)}: −${e.amount} de ataque en este combate.`);
+          if (!skip) flash(e.target, 'damaged', `−${e.amount}⚔`); await wait(350); break;
+        case 'netted': {
+          const u = findUnit(e.side, e.uid); if (u) u.stunned = true;
+          addLog(`🕸 ${cap(label(e.uid, e.side))} queda atrapado en la red: pierde su próximo ataque.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'poisoned', '🕸'); } await wait(300); break;
+        }
+        case 'stunned': {
+          const u = findUnit(e.side, e.uid); if (u) u.stunned = false;
+          addLog(`🕸 ${cap(label(e.uid, e.side))} sigue enredado y no ataca.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'poisoned', '🕸'); } await wait(350); break;
+        }
+        case 'frenzy': {
+          const u = findUnit(e.side, e.uid); if (u) u.atk = e.atk;
+          addLog(`🔥 ${cap(label(e.uid, e.side))} entra en frenesí: ataque ${e.atk}.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'buffed', `+${e.amount}⚔`); } await wait(350); break;
+        }
+        case 'legacy': {
+          const u = findUnit(e.side, e.uid); if (u) u.atk = e.atk;
+          addLog(`📜 Testamento: ${label(e.uid, e.side)} hereda +${e.amount} de ataque.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'buffed', `+${e.amount}⚔`); } await wait(450); break;
+        }
+        case 'summon': {
+          nameOf[e.unit.uid] = e.unit.cardId;
+          const at = removedAt[e.src] || { lane: e.lane, pos: 0 };
+          disp.lanes[e.side][at.lane].splice(at.pos, 0, { ...e.unit });
+          addLog(`💀 De la tumba de ${label(e.src, e.side)} se levanta un Esqueleto ${e.unit.atk}/${e.unit.hp}.`, 'reveal');
+          if (!skip) { renderBoard(); flash(e.unit.uid, 'healed', '💀'); } await wait(600); break;
+        }
+        case 'transform': {
+          nameOf[e.unit.uid] = e.unit.cardId;
+          disp.lanes[e.side] = disp.lanes[e.side].map(l => l.map(u => u.uid === e.uid ? { ...e.unit } : u));
+          addLog(`🎁 ¡El Barril Sorpresa se rompe! Sale ${label(e.unit.uid, e.side)}.`, 'reveal');
+          if (!skip) { flash(e.uid, 'dying'); await wait(450); renderBoard(); flash(e.unit.uid, 'buffed', '¡Sorpresa!'); } await wait(800); break;
+        }
+        case 'leech':
+          disp.hp[e.side] = e.heroHp;
+          addLog(`🩸 ${cap(label(e.uid, e.side))} chupa vida: ${e.side === view.you ? 'tu héroe' : 'el héroe rival'} recupera ${e.amount}.`, e.side === view.you ? 'good' : 'bad');
+          if (!skip) { renderBars(); flashHero(e.side, `+${e.amount}❤`); } await wait(400); break;
+        case 'landing':
+          disp.hp[e.targetSide] = e.heroHp;
+          addLog(`⚓ ¡Desembarco! ${cap(label(e.uid, e.side))} golpea ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe rival'}: −${e.dmg}.`, e.targetSide === view.you ? 'bad' : 'good');
+          if (!skip) { renderBars(); spot(e.uid, 'hero', e.targetSide); flashHero(e.targetSide, `−${e.dmg}`); } await wait(550); break;
+        case 'tavern': {
+          const u = findUnit(e.side, e.uid); if (u) u.hp = e.hpAfter;
+          addLog(`🍺 ${cap(label(e.src, e.side))} invita a una ronda: ${unitName(e.uid)} recupera ${e.amount}.`);
+          if (!skip) { renderBoard(); flash(e.uid, 'healed', `+${e.amount}❤`); } await wait(300); break;
+        }
         case 'plunder':
           disp.hp[e.side] = e.heroHp;
           addLog(`💰 Botín de ${label(e.uid, e.side)}: ${e.side === view.you ? 'tu héroe' : 'el héroe rival'} recupera ${e.amount}.`, e.side === view.you ? 'good' : 'bad');
@@ -446,6 +503,7 @@ export function renderMatch(root) {
           addLog(`☠ ${cap(label(e.uid, e.side))}: eliminado.`, 'death');
           if (!skip) flash(e.uid, 'dying');
           await wait(450);
+          disp.lanes[e.side].forEach((l, i) => { const k = l.findIndex(u => u.uid === e.uid); if (k >= 0) removedAt[e.uid] = { lane: i, pos: k }; });
           disp.lanes[e.side] = disp.lanes[e.side].map(l => l.filter(u => u.uid !== e.uid));
           if (!skip) renderBoard(); break;
         case 'deathblast':

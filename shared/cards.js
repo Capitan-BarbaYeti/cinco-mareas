@@ -32,6 +32,20 @@ export const ABILITIES = {
   revive:       { name: 'Inmortal',    text: () => 'La primera vez que muere, se levanta con 1 de vida.' },
   poison:       { name: 'Veneno',      text: n => `Los personajes que golpea pierden ${n} de vida al final de cada ronda.` },
   plunder:      { name: 'Botín',       text: n => `Cada vez que mata a un enemigo, tu héroe recupera ${n} de vida.` },
+  // ---- Expansión "Mareas Malditas" ----
+  surprise:     { name: 'Sorpresa',    text: () => 'Si sobrevive a la ronda en la que está en el tablero, al final se rompe y se convierte en una carta al azar de coste 2 a 5.' },
+  swap:         { name: 'Cambiazo',    text: () => 'Al empezar el combate de su carril, cambia de sitio a los dos enemigos de ese carril (el de detrás pasa delante).' },
+  frenzy:       { name: 'Frenesí',     text: n => `Cada vez que mata a un enemigo, gana +${n} de ataque para siempre.` },
+  dodge:        { name: 'Esquiva',     text: () => 'El primer golpe que recibe en cada ronda no le hace daño.' },
+  intimidate:   { name: 'Intimidar',   text: n => `El enemigo de delante de su carril pega ${n} menos en este combate.` },
+  legacy:       { name: 'Testamento',  text: () => 'Al morir, su compañero de carril gana su ataque para siempre.' },
+  tavern:       { name: 'Taberna',     text: n => `Al final de cada ronda cura ${n} a su compañero y a tus personajes de los carriles de los lados.` },
+  grapeshot:    { name: 'Metralla',    text: n => `Cuando golpea al de delante, también hace ${n} al de detrás.` },
+  landing:      { name: 'Desembarco',  text: n => `La ronda en que entra en el tablero, inflige ${n} al héroe enemigo.` },
+  summon:       { name: 'Ultratumba',  text: n => `Al morir, en su lugar se levanta un Esqueleto ${n}/${n}.` },
+  heroleech:    { name: 'Vampiro',     text: () => 'Cuando golpea al héroe enemigo, tu héroe se cura lo mismo.' },
+  double:       { name: 'Doble golpe', text: () => 'Golpea dos veces en cada combate.' },
+  net:          { name: 'Red',         text: () => 'Los personajes a los que hace daño pierden su próximo ataque.' },
 };
 
 export function abilityText(ab) {
@@ -129,9 +143,56 @@ export const CARDS = [
     art: 'butcher', abilities: [{ key: 'cleave', value: 2 }, { key: 'plunder', value: 2 }], desc: 'Su delantal nunca ha estado limpio. Su cuchillo, siempre.' },
   { id: 'c_reina',     name: 'La Reina Calavera',     rarity: 'legendaria', cost: 4, atk: 3, hp: 4, bff: true,  role: 'equilibrado', set: 'sangre',
     art: 'skullqueen', abilities: [{ key: 'revive', value: 1 }, { key: 'bond', value: 2 }], desc: 'Reina de los que no descansan. Su corona es de dientes.' },
+  // ---------- Expansión "Mareas Malditas" (20 cartas) ----------
+  { id: 'c_pescadora', name: 'Pescadora con Red',     rarity: 'comun', cost: 2, atk: 1, hp: 3, bff: false, role: 'apoyo', set: 'mareas',
+    art: 'netter', abilities: [{ key: 'net', value: 1 }], desc: 'Pesca atunes, tiburones y piratas despistados.' },
+  { id: 'c_escurridizo', name: 'Grumete Escurridizo', rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'ataque', set: 'mareas',
+    art: 'slippery', abilities: [{ key: 'dodge', value: 1 }], desc: 'Nadie le ha dado nunca. Ni su madre.' },
+  { id: 'c_tabernero', name: 'Tabernero Tuerto',      rarity: 'comun', cost: 2, atk: 1, hp: 3, bff: true, role: 'apoyo', set: 'mareas',
+    art: 'barkeep', abilities: [{ key: 'tavern', value: 1 }], desc: 'La primera ronda la paga la casa. Las heridas, también.' },
+  { id: 'c_matasiete', name: 'Matasiete',             rarity: 'comun', cost: 2, atk: 2, hp: 2, bff: true, role: 'ataque', set: 'mareas',
+    art: 'brawler', abilities: [{ key: 'frenzy', value: 1 }], desc: 'Lleva la cuenta en muescas del cinturón. Ya va por el segundo cinturón.' },
+  { id: 'c_metralla',  name: 'Cañón de Metralla',     rarity: 'comun', cost: 3, atk: 2, hp: 3, bff: false, role: 'ataque', set: 'mareas',
+    art: 'grapeshot', abilities: [{ key: 'grapeshot', value: 1 }], desc: 'Clavos, cristales y algún diente. Lo que haya a mano.' },
+  { id: 'c_trilero',   name: 'Trilero del Puerto',    rarity: 'comun', cost: 1, atk: 1, hp: 2, bff: true, role: 'apoyo', set: 'mareas',
+    art: 'trickster', abilities: [{ key: 'swap', value: 1 }], desc: '¿Dónde está la bolita? ¿Y tu primera línea?' },
+  { id: 'c_gaviero',   name: 'Gaviero Feroz',         rarity: 'comun', cost: 2, atk: 2, hp: 2, bff: false, role: 'equilibrado', set: 'mareas',
+    art: 'snarler', abilities: [{ key: 'intimidate', value: 1 }], desc: 'Gruñe tan fuerte que los cañones apuntan hacia otro lado.' },
+  { id: 'c_infante',   name: 'Infante de Abordaje',   rarity: 'comun', cost: 2, atk: 2, hp: 1, bff: true, role: 'ataque', set: 'mareas',
+    art: 'boarder', abilities: [{ key: 'landing', value: 1 }], desc: 'Salta antes de que el barco toque madera.' },
+  { id: 'c_barril_sorpresa', name: 'Barril Sorpresa', rarity: 'rara', cost: 3, atk: 0, hp: 1, bff: true, role: 'apoyo', set: 'mareas',
+    art: 'mysterybarrel', abilities: [{ key: 'surprise', value: 1 }], desc: 'Nadie sabe qué hay dentro. Ni siquiera lo que hay dentro.' },
+  { id: 'c_enterrador', name: 'El Enterrador',        rarity: 'rara', cost: 3, atk: 2, hp: 3, bff: false, role: 'resistente', set: 'mareas',
+    art: 'gravedigger', abilities: [{ key: 'summon', value: 1 }], desc: 'Cava tumbas de día. De noche, alguien sale de ellas.' },
+  { id: 'c_testarudo', name: 'Abuelo Testarudo',      rarity: 'rara', cost: 2, atk: 2, hp: 2, bff: true, role: 'apoyo', set: 'mareas',
+    art: 'oldman', abilities: [{ key: 'legacy', value: 1 }], desc: 'Te deja en herencia su espada, su odio y sus deudas.' },
+  { id: 'c_doshojas',  name: 'Espadachín de Dos Hojas', rarity: 'rara', cost: 3, atk: 2, hp: 3, bff: false, role: 'ataque', set: 'mareas',
+    art: 'duelist', abilities: [{ key: 'double', value: 1 }], desc: 'Una hoja para ti, otra para tu sombra.' },
+  { id: 'c_domador',   name: 'Domador de Tiburones',  rarity: 'rara', cost: 3, atk: 3, hp: 3, bff: false, role: 'equilibrado', set: 'mareas',
+    art: 'tamer', abilities: [{ key: 'intimidate', value: 2 }], desc: 'Le faltan tres dedos. Al tiburón, todos los dientes.' },
+  { id: 'c_cazarrecompensas', name: 'Cazarrecompensas', rarity: 'rara', cost: 3, atk: 3, hp: 2, bff: false, role: 'ataque', set: 'mareas',
+    art: 'bounty', abilities: [{ key: 'frenzy', value: 2 }], desc: 'Tu cabeza vale diez doblones. La suya, cien.' },
+  { id: 'c_condesa',   name: 'Condesa Sanguina',      rarity: 'epica', cost: 4, atk: 3, hp: 4, bff: false, role: 'ataque', set: 'mareas',
+    art: 'countess', abilities: [{ key: 'heroleech', value: 1 }, { key: 'dodge', value: 1 }], desc: 'Bebe vino tinto. Dice que es vino.' },
+  { id: 'c_bruja_mareas', name: 'Bruja de las Mareas', rarity: 'epica', cost: 4, atk: 2, hp: 4, bff: true, role: 'apoyo', set: 'mareas',
+    art: 'tidewitch', abilities: [{ key: 'landing', value: 2 }, { key: 'swap', value: 1 }], desc: 'Llega con la pleamar y se lleva a los ahogados con la bajamar.' },
+  { id: 'c_pulpo',     name: 'Pulpo Estrangulador',   rarity: 'epica', cost: 4, atk: 2, hp: 5, bff: false, role: 'resistente', set: 'mareas',
+    art: 'octopus', abilities: [{ key: 'double', value: 1 }, { key: 'net', value: 1 }], desc: 'Ocho brazos. Ninguno para dar abrazos.' },
+  { id: 'c_cocinera',  name: 'Cocinera del Infierno', rarity: 'epica', cost: 4, atk: 2, hp: 5, bff: true, role: 'apoyo', set: 'mareas',
+    art: 'hellcook', abilities: [{ key: 'tavern', value: 2 }, { key: 'intimidate', value: 1 }], desc: 'Su guiso cura cualquier herida. Y causa otras nuevas.' },
+  { id: 'c_holandes',  name: 'El Holandés Errante',   rarity: 'legendaria', cost: 5, atk: 4, hp: 5, bff: false, role: 'resistente', set: 'mareas',
+    art: 'dutchman', abilities: [{ key: 'revive', value: 1 }, { key: 'summon', value: 2 }], desc: 'Condenado a navegar para siempre. Y a llevarse a quien se cruce.' },
+  { id: 'c_calypso',   name: 'Calypso, Señora del Mar', rarity: 'legendaria', cost: 5, atk: 3, hp: 6, bff: true, role: 'equilibrado', set: 'mareas',
+    art: 'calypso', abilities: [{ key: 'landing', value: 2 }, { key: 'tavern', value: 1 }, { key: 'net', value: 1 }], desc: 'El mar le obedece. Los piratas, también, si saben lo que les conviene.' },
 ];
 
-export const CARD_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));
+// Fichas: aparecen durante la partida, no se coleccionan ni se compran.
+export const TOKENS = [
+  { id: 't_esqueleto', name: 'Esqueleto', rarity: 'comun', cost: 0, atk: 1, hp: 1, bff: true, role: 'ataque', token: true,
+    art: 'skeleton', abilities: [], desc: 'Vuelve del fondo del mar con ganas de pelea.' },
+];
+
+export const CARD_BY_ID = Object.fromEntries([...CARDS, ...TOKENS].map(c => [c.id, c]));
 export const HERO_BY_ID = Object.fromEntries(HEROES.map(h => [h.id, h]));
 
 export function abilityValue(card, key) {
