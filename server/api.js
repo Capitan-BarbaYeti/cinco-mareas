@@ -9,6 +9,8 @@ import * as coll from './services/collection.js';
 import * as shop from './services/shop.js';
 import * as seasons from './services/seasons.js';
 import * as friends from './services/friends.js';
+import * as chat from './services/chat.js';
+import { announcement, maintenance } from './settings.js';
 
 export function createApi(db, lobby) {
   const r = express.Router();
@@ -101,6 +103,21 @@ export function createApi(db, lobby) {
     await friends.removeFriend(db, req.user.id, Number(req.params.id));
     lobby.send(Number(req.params.id), 'friends:changed', {});
   }));
+
+  // Mensajes privados
+  const uidParam = req => { const id = Number(req.params.id); if (!Number.isInteger(id)) throw new HttpError(400, 'Jugador no válido.'); return id; };
+  r.get('/messages', auth, wrap(async req => ({ ok: true, conversations: await chat.conversations(db, req.user.id), unread: await chat.unreadCount(db, req.user.id) })));
+  r.get('/messages/unread', auth, wrap(async req => ({ ok: true, unread: await chat.unreadCount(db, req.user.id) })));
+  r.get('/messages/:id', auth, wrap(async req => ({ ok: true, ...(await chat.thread(db, req.user.id, uidParam(req), { before: Number(req.query.before) || null })) })));
+  r.post('/messages', auth, wrap(async req => {
+    const to = req.body?.toId != null ? Number(req.body.toId) : String(req.body?.to || '');
+    return { ok: true, message: await chat.send(db, lobby, req.user, to, req.body?.body) };
+  }));
+  r.post('/messages/:id/block', auth, wrap(async req => { await chat.setBlock(db, req.user.id, uidParam(req), !!req.body?.block); }));
+  r.post('/messages/report/:msgId', auth, wrap(async req => { await chat.report(db, req.user.id, Number(req.params.msgId), req.body?.reason); }));
+
+  // Anuncio y mantenimiento (público para jugadores conectados)
+  r.get('/status', auth, wrap(async () => ({ ok: true, announcement: announcement(), maintenance: maintenance() })));
 
   // Panel de administración (solo cuentas de ADMIN_USERNAMES)
   r.use('/admin', auth, (req, res, next) => isAdmin(req.user) ? next() : res.status(403).json({ ok: false, error: 'Solo para administradores.' }),

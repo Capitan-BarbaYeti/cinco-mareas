@@ -5,7 +5,9 @@
 import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { Match } from './match.js';
-import { userFromToken, suspensionMessage } from '../auth.js';
+import { userFromToken, suspensionMessage, isAdmin } from '../auth.js';
+import { maintenance } from '../settings.js';
+import { chatMuteMessage } from '../services/chat.js';
 import { getPlayableDeck } from '../services/collection.js';
 import { currentSeason, recordMatchEnd } from '../services/seasons.js';
 import { friendIds, areFriends } from '../services/friends.js';
@@ -96,14 +98,20 @@ export class Lobby {
       catch (e) { console.error(`[lobby] ${ev}`, e); reply({ ok: false, error: 'Error del servidor. Inténtalo de nuevo.' }); }
     });
 
-    on('queue:join', () => this.joinQueue(userId));
+    // Mantenimiento: nadie (salvo el administrador) empieza partidas nuevas.
+    const gated = fn => d => {
+      const m = maintenance();
+      if (m && !isAdmin(socket.data.user)) return { ok: false, error: m.message || 'El juego está en mantenimiento. Vuelve en un rato.' };
+      return fn(d);
+    };
+    on('queue:join', gated(() => this.joinQueue(userId)));
     on('queue:leave', () => this.leaveQueue(userId));
-    on('room:create', () => this.createRoom(userId));
+    on('room:create', gated(() => this.createRoom(userId)));
     on('room:join', d => this.joinRoom(userId, d.code));
     on('room:leave', () => this.leaveRoom(userId));
     on('room:ready', d => this.setReady(userId, !!d.ready));
-    on('room:start', () => this.startRoom(userId));
-    on('invite:send', d => this.sendInvite(userId, Number(d.userId)));
+    on('room:start', gated(() => this.startRoom(userId)));
+    on('invite:send', gated(d => this.sendInvite(userId, Number(d.userId))));
     on('invite:respond', d => this.respondInvite(userId, Number(d.id), !!d.accept));
     on('invite:list', () => this.listInvites(userId));
     on('match:confirm', d => {
@@ -116,6 +124,14 @@ export class Lobby {
       if (!m) return { ok: false, error: 'Partida no encontrada.' };
       m.surrender(userId);
       return { ok: true };
+    });
+    on('match:chat', async d => {
+      const m = this.matchOf(userId, d.matchId);
+      if (!m) return { ok: false, error: 'Partida no encontrada.' };
+      const u = await this.db.one('SELECT chat_muted_until FROM users WHERE id = $1', [userId]);
+      const muted = chatMuteMessage(u);
+      if (muted) return { ok: false, error: muted };
+      return m.chat(userId, String(d.text ?? ''));
     });
     on('match:emote', d => {
       const m = this.matchOf(userId, d.matchId);

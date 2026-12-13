@@ -26,6 +26,7 @@ export async function renderFriends(root) {
       h('section.panel', h('h2', `Amigos (${fr.friends.length})`),
         fr.friends.length ? h('ul.friendlist', fr.friends.map(f => h('li',
           h('span.dot' + (f.online ? '.on' : '')), avatarEl(f.avatar, 26), h('b.fname', f.username), h('span.muted.small', f.online ? 'Conectado' : 'Desconectado'),
+          h('a.btn.small', { href: '#/mensajes/' + f.id, title: `Escribir a ${f.username}` }, '✉ Mensaje'),
           f.online ? h('button.btn.small.gold', { onclick: e => busy(e.target, async () => {
             const r = await request('invite:send', { userId: f.id });
             if (r.ok) { toast(`Invitación enviada. Sala ${r.code}.`); location.hash = '#/jugar'; } else toast(r.error, 'error');

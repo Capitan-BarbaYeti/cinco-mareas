@@ -148,3 +148,50 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS suspend_reason TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
+
+-- Mensajes privados entre jugadores
+CREATE TABLE IF NOT EXISTS messages (
+  id         BIGSERIAL PRIMARY KEY,
+  from_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  read_at    TIMESTAMPTZ,
+  deleted    BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS messages_pair ON messages (LEAST(from_id, to_id), GREATEST(from_id, to_id), id);
+CREATE INDEX IF NOT EXISTS messages_unread ON messages (to_id) WHERE read_at IS NULL;
+-- Jugadores bloqueados (no pueden escribirte)
+CREATE TABLE IF NOT EXISTS blocks (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, blocked_id)
+);
+-- Denuncias de mensajes (las revisa el administrador)
+CREATE TABLE IF NOT EXISTS reports (
+  id          SERIAL PRIMARY KEY,
+  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message_id  BIGINT REFERENCES messages(id) ON DELETE CASCADE,
+  reason      TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at TIMESTAMPTZ,
+  UNIQUE (reporter_id, message_id)
+);
+-- Silenciar el chat de un jugador
+ALTER TABLE users ADD COLUMN IF NOT EXISTS chat_muted_until TIMESTAMPTZ;
+-- Ajustes globales (anuncio, mantenimiento…)
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Registro de todo lo que hace el administrador
+CREATE TABLE IF NOT EXISTS admin_log (
+  id         SERIAL PRIMARY KEY,
+  admin_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  admin_name TEXT,
+  action     TEXT NOT NULL,
+  detail     JSONB NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

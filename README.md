@@ -113,3 +113,9 @@ Tres pistas en `public/audio/`, aportadas por el dueño del juego (de Pixabay, u
 - `batalla.mp3` — *Pirates*, nastelbom: durante las partidas.
 
 Se cambian por situación con un fundido (`public/js/music.js`). Hay un botón para silenciar en la barra superior y un control de volumen en el perfil.
+
+## Mensajes y panel de desarrollador
+
+- **Mensajes privados** (pestaña Mensajes): texto hasta 300 caracteres, avisos en directo, leído/no leído, bloquear y denunciar. En partida hay un chat corto (140 caracteres) en el panel del registro.
+- **Panel de desarrollador** (solo `ADMIN_EMAILS` / `ADMIN_USERNAMES`): resumen y estado del servidor, anuncio para todos, modo mantenimiento, regalo de doblones a todos, eventos, temporadas, gestión completa de jugadores (cartas, objetos, renombrar, contraseña temporal, silenciar, echar, suspender, avisos), partidas en directo, denuncias, estadísticas de cartas y economía, laboratorio de combate, partidas de prueba con trucos contra bots, registro de errores, registro de acciones del administrador y copia de seguridad descargable.
+- Los mensajes privados solo los ve el administrador si alguien los denuncia.

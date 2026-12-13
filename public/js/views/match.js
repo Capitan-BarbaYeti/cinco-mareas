@@ -3,12 +3,12 @@
 import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, heroArt, avatarEl, prefs, refreshMe } from '../core.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
-import { offlineRequest, startBotMatch, currentCrewId, leaveOffline } from '../offline.js';
+import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev } from '../offline.js';
 import { CREW_BY_ID } from '/shared/bots.js';
 import { applyPlacements, canJoinLane } from '/shared/formation.js';
 import { artImg } from '../art.js';
 
-const REASON = { ko: 'Héroe derrotado', double_ko: 'Los dos héroes cayeron a la vez', max_rounds: 'Límite de rondas alcanzado', abandon: 'Abandono por desconexión', surrender: 'Rendición' };
+const REASON = { admin: 'Partida terminada por el administrador (empate)', ko: 'Héroe derrotado', double_ko: 'Los dos héroes cayeron a la vez', max_rounds: 'Límite de rondas alcanzado', abandon: 'Abandono por desconexión', surrender: 'Rendición' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function renderMatch(root) {
@@ -32,11 +32,21 @@ export function renderMatch(root) {
     log: h('ol.combat-log', { 'aria-live': 'polite' }), banner: h('div.banner', { 'aria-live': 'assertive' }),
     overlay: h('div.overlay-slot'),
   };
+  const devBox = h('div.dev-peek', { hidden: true });
+  function chatForm() {
+    const input = h('input', { maxlength: 140, placeholder: 'Escribe al rival… (Intro)', 'aria-label': 'Mensaje para el rival' });
+    return h('form.match-chat', { onsubmit: async e => {
+      e.preventDefault();
+      const text = input.value.trim(); if (!text || !view) return;
+      const r = await send('match:chat', { matchId: view.matchId, text });
+      if (!r.ok) toast(r.error, 'error'); else input.value = '';
+    } }, input, h('button.btn.small.gold', { type: 'submit', 'aria-label': 'Enviar' }, '➤'));
+  }
   const logToggle = h('button.btn.small.log-toggle', { onclick: () => root.querySelector('.match').classList.toggle('show-log'), 'aria-label': 'Mostrar registro de combate' }, '📜');
   const wrap = h('div.match',
     el.banner,
     h('div.match-main', el.oppBar, el.board, el.meBar, el.info, el.hand),
-    h('aside.log-panel.panel', h('div.row.spread', h('h3', 'Registro de combate'), h('button.btn.small.hide-desktop', { onclick: () => wrap.classList.remove('show-log') }, '✕')), el.log),
+    h('aside.log-panel.panel', devBox, h('div.row.spread', h('h3', 'Registro y chat'), h('button.btn.small.hide-desktop', { onclick: () => wrap.classList.remove('show-log') }, '✕')), el.log, chatForm()),
     el.overlay);
   clear(root).append(wrap);
 
@@ -237,9 +247,16 @@ export function renderMatch(root) {
     c.classList.toggle('urgent', s <= 10);
   }
 
+  function renderDev() {
+    const peek = store.offline ? devBotPeek() : null;
+    devBox.hidden = !peek;
+    if (!peek) return;
+    clear(devBox).append(h('b', '🛠 Mano del bot: '), peek.hand.length ? peek.hand.map(id => CARD_BY_ID[id]?.name || id).join(', ') : '(vacía)',
+      h('span.muted', ` · le quedan ${peek.deckLeft ?? '?'} en el mazo`));
+  }
   function render() {
     if (!view || !alive) return;
-    renderBars(); renderBoard(); renderHand();
+    renderBars(); renderBoard(); renderHand(); renderDev();
   }
 
   // ---------- acciones ----------
@@ -301,6 +318,19 @@ export function renderMatch(root) {
     applyState(s);
   }));
   offs.push(on('match:combat', c => playCombat(c)));
+  offs.push(on('match:chat', c => {
+    if (c.matchId !== view?.matchId) return;
+    const mine = c.side === view.you;
+    addLog(`${mine ? 'Tú' : c.name}: ${c.text}`, 'chat' + (mine ? '.mine' : ''));
+    const bar = mine ? el.meBar : el.oppBar;
+    const b = h('div.chat-bubble', c.text);
+    b.style.top = (bar.offsetTop + bar.offsetHeight / 2) + 'px';
+    b.style.left = (bar.offsetLeft + Math.min(bar.offsetWidth * .45, bar.offsetWidth - 280)) + 'px';
+    root.querySelectorAll(`.chat-bubble[data-side="${c.side}"]`).forEach(x => x.remove());
+    b.dataset.side = c.side;
+    wrap.querySelector('.match-main').append(b);
+    setTimeout(() => b.remove(), 4500);
+  }));
   offs.push(on('match:emote', e => { if (e.matchId === view?.matchId) showEmote(e.side, e.emote); }));
   offs.push(on('match:over', o => { if (animating) queuedOver = o; else showOver(o); }));
 
@@ -453,6 +483,7 @@ export function renderMatch(root) {
   async function showOver(o) {
     store.matchId = null;
     const rematchCrew = o.mode === 'bot' ? currentCrewId() : null;
+    const rematchDev = o.mode === 'bot' ? currentDev() : null;
     if (o.mode === 'bot') setTimeout(leaveOffline, 0);
     const title = o.result === 'win' ? '¡VICTORIA!' : o.result === 'loss' ? 'Derrota' : 'Empate';
     const rw = o.reward;
@@ -476,7 +507,7 @@ export function renderMatch(root) {
         h('div.row.wrap.center',
           h('a.btn', { href: '#/inicio' }, 'Volver al menú'),
           o.mode === 'bot'
-            ? h('button.btn.gold', { onclick: () => { leaveOffline(); startBotMatch(rematchCrew); } }, 'Revancha')
+            ? h('button.btn.gold', { onclick: () => { leaveOffline(); startBotMatch(rematchCrew, rematchDev); } }, 'Revancha')
             : h('button.btn.gold', { onclick: async () => {
               const r = await request('queue:join');
               if (!r.ok) toast(r.error, 'error');

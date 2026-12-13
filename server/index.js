@@ -9,12 +9,16 @@ import { createApi } from './api.js';
 import { Lobby } from './game/lobby.js';
 import { GAME_CONFIG } from '../shared/config.js';
 import { currentSeason } from './services/seasons.js';
+import { loadSettings } from './settings.js';
+import { installDevLog } from './devlog.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function startServer({ port = Number(process.env.PORT || 3000), databaseUrl, cfg = GAME_CONFIG, quiet = false } = {}) {
+  installDevLog();
   const db = createDb(databaseUrl);
   await db.migrate();
+  await loadSettings(db);
   await currentSeason(db);
   // Las partidas en curso viven en memoria: si el servidor se reinició, se cierran sin recompensa.
   await db.query(`UPDATE matches SET ended_at = now(), reason = 'server_restart' WHERE ended_at IS NULL`);

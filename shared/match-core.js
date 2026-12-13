@@ -190,6 +190,20 @@ export class Match {
     return { ok: true };
   }
 
+  // Chat de partida: frases cortas, como mucho una por segundo.
+  chat(userId, text, now = Date.now()) {
+    const i = this.indexOf(userId);
+    if (i < 0) return { ok: false, error: 'No estás en esta partida.' };
+    const clean = String(text).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean) return { ok: false, error: 'El mensaje está vacío.' };
+    if (clean.length > 140) return { ok: false, error: 'Máximo 140 caracteres.' };
+    const p = this.players[i];
+    if (p.lastChat && now - p.lastChat < 1000) return { ok: false, error: 'Vas muy rápido.' };
+    p.lastChat = now;
+    for (const q of this.players) this.hooks.send(q.userId, 'match:chat', { matchId: this.id, side: i, name: p.username, text: clean });
+    return { ok: true };
+  }
+
   surrender(userId) {
     const i = this.indexOf(userId);
     if (i < 0 || this.phase === 'over') return;

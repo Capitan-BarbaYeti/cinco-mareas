@@ -1,5 +1,6 @@
 // Arranque de la aplicación de una sola página (los menús cambian sin recargar).
 import { music, musicButton, setScene } from './music.js';
+import { renderMessages } from './views/messages.js';
 import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs } from './core.js';
 import { HEROES, HERO_BY_ID, COSMETICS } from '/shared/cards.js';
 import { artImg } from './art.js';
@@ -20,7 +21,8 @@ const ROUTES = {
   coleccion: { label: 'Colección', icon: 'chest', render: renderCollection },
   tienda: { label: 'Tienda', icon: 'anchor', render: renderShop },
   temporada: { label: 'Temporada', icon: 'compass', render: renderSeason },
-  amigos: { label: 'Amigos', icon: 'parrot', render: renderFriends },
+  amigos: { label: 'Amigos', icon: 'hook', render: renderFriends },
+  mensajes: { label: 'Mensajes', icon: 'parrot', render: renderMessages },
   admin: { label: 'Admin', icon: 'compass', render: renderAdmin, adminOnly: true },
 };
 
@@ -35,7 +37,7 @@ function buildShell() {
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
     Object.entries(ROUTES).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
-      h('span.navicon', { html: artImg(r.icon, { bg: false }) }), h('span', r.label))));
+      h('span.navicon', { html: artImg(r.icon, { bg: false }) }), h('span', r.label), k === 'mensajes' ? h('span.badge.nav-badge', { hidden: true }) : null)));
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artImg('anchor', { bg: false }) }), h('span', 'Cinco Mareas')),
     nav,
@@ -43,7 +45,21 @@ function buildShell() {
       h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
       h('button.profile-btn', { onclick: openProfile, 'aria-label': 'Perfil' }, avatarBox, nameBox)));
   const main = h('main.view', { id: 'view', tabindex: '-1' });
-  clear(app).append(top, main);
+  // Aviso global: anuncio del capitán y mantenimiento
+  const notice = h('div.global-notice', { hidden: true, role: 'status' });
+  const drawNotice = () => {
+    clear(notice);
+    const a = store.announcement, m = store.maintenance;
+    if (m?.on) notice.append(h('div.gn.maint', '🔧 ', m.message));
+    if (a?.text && (!a.until || new Date(a.until) > new Date())) notice.append(h('div.gn', '📢 ', a.text,
+      h('button.gn-x', { 'aria-label': 'Cerrar aviso', onclick: () => { try { sessionStorage.setItem('cm_ann_closed', a.text); } catch {} drawNotice(); } }, '✕')));
+    let closed = null; try { closed = sessionStorage.getItem('cm_ann_closed'); } catch {}
+    if (closed && a?.text === closed) notice.querySelector('.gn:not(.maint)')?.remove();
+    notice.hidden = !notice.childElementCount;
+  };
+  on('announce', drawNotice); on('maintenance', drawNotice);
+  api('/status').then(r => { store.announcement = r.announcement; store.maintenance = r.maintenance; drawNotice(); }).catch(() => {});
+  clear(app).append(top, notice, main);
   const upd = () => {
     if (!store.me) return;
     coins.textContent = store.me.profile.coins;
@@ -52,6 +68,9 @@ function buildShell() {
     nav.querySelectorAll('.admin-only').forEach(a => { a.hidden = !store.me.profile.isAdmin; });
   };
   const updOnline = () => { online.textContent = store.online != null ? `${store.online} en línea` : ''; };
+  const updUnread = n => { const b = nav.querySelector('.nav-badge'); if (b) { b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); } };
+  on('unread', updUnread);
+  api('/messages/unread').then(r => { store.unread = r.unread; updUnread(r.unread); }).catch(() => {});
   on('me', upd); on('online', updOnline);
   on('conn', ok => { conn.classList.toggle('off', !ok); conn.title = ok ? 'Conectado en tiempo real' : 'Sin conexión en tiempo real (reintentando…)'; });
   upd(); updOnline();

@@ -72,6 +72,18 @@ export function connectSocket() {
   socket.on('match:state', d => emitLocal('match:state', d));
   socket.on('match:combat', d => emitLocal('match:combat', d));
   socket.on('match:over', d => emitLocal('match:over', d));
+  socket.on('match:emote', d => emitLocal('match:emote', d));
+  socket.on('match:chat', d => emitLocal('match:chat', d));
+  socket.on('chat:message', m => {
+    const mine = m.from === store.me?.profile?.id;
+    if (!mine && !(location.hash.startsWith('#/mensajes/' + m.from))) {
+      store.unread = (store.unread || 0) + 1; emitLocal('unread', store.unread);
+      if (!location.hash.startsWith('#/partida')) toast(`✉ ${m.fromName}: ${m.body.length > 60 ? m.body.slice(0, 60) + '…' : m.body}`);
+    }
+    emitLocal('chat:message', m);
+  });
+  socket.on('announce', a => { store.announcement = a; emitLocal('announce', a); if (a?.text) toast(`📢 ${a.text}`); });
+  socket.on('maintenance', m => { store.maintenance = m; emitLocal('maintenance', m); if (m?.on) toast(`🔧 ${m.message}`, 'error'); else toast('🔧 Mantenimiento terminado. ¡A jugar!'); });
   socket.on('friends:changed', () => emitLocal('friends', null));
   socket.on('notice', d => toast(d.text));
   socket.on('invite:new', inv => {

@@ -4,6 +4,12 @@ import express from 'express';
 import { HttpError } from './errors.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID } from '../shared/cards.js';
 import { currentSeason } from './services/seasons.js';
+import { CARDS } from '../shared/cards.js';
+import { hashPassword, USERNAME_RE } from './auth.js';
+import { randomBytes } from 'node:crypto';
+import { setSetting, announcement, maintenance } from './settings.js';
+import { devLogEntries, clearDevLog, startedAt } from './devlog.js';
+import { GAME_CONFIG } from '../shared/config.js';
 
 export function createAdminApi(db, lobby, wrap) {
   const r = express.Router();
@@ -12,6 +18,18 @@ export function createAdminApi(db, lobby, wrap) {
     if (!Number.isInteger(id)) throw new HttpError(400, 'Jugador no válido.');
     return id;
   };
+  // Registro de auditoría: cada cambio que hace el administrador queda apuntado.
+  r.use((req, res, next) => {
+    if (req.method !== 'GET') {
+      res.on('finish', () => {
+        if (res.statusCode >= 400) return;
+        const detail = { path: req.path, body: req.body && Object.keys(req.body).length ? req.body : undefined };
+        db.query('INSERT INTO admin_log (admin_id, admin_name, action, detail) VALUES ($1, $2, $3, $4)',
+          [req.user.id, req.user.username, `${req.method} ${req.path}`, JSON.stringify(detail)]).catch(() => {});
+      });
+    }
+    next();
+  });
   const log = (t, uid, amount, detail) => t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'admin', $3)`,
     [uid, amount, JSON.stringify(detail)]);
 
@@ -26,7 +44,18 @@ export function createAdminApi(db, lobby, wrap) {
       (SELECT count(*)::int FROM users WHERE suspended_until > now()) AS suspended`);
     const events = await db.many(`SELECT id, name, description, multiplier::float AS multiplier, starts_at, ends_at,
       (starts_at <= now() AND ends_at > now()) AS active FROM game_events ORDER BY ends_at DESC LIMIT 20`);
-    return { ok: true, counts: { ...c, online: lobby.onlineCount(), liveMatches: lobby.matches.size, queue: lobby.queue.length },
+    const t0 = performance.now(); await db.query('SELECT 1'); const dbMs = Math.round((performance.now() - t0) * 10) / 10;
+    const extra = await db.one(`SELECT pg_database_size(current_database())::bigint AS bytes,
+      (SELECT count(*)::int FROM messages) AS messages, (SELECT count(*)::int FROM messages WHERE created_at > now() - interval '1 day') AS messages_today,
+      (SELECT count(*)::int FROM reports WHERE resolved_at IS NULL) AS reports_open,
+      (SELECT count(*)::int FROM users WHERE last_seen_at > now() - interval '1 day') AS active_today,
+      (SELECT count(*)::int FROM users WHERE last_seen_at > now() - interval '7 days') AS active_week`);
+    const mem = process.memoryUsage();
+    const system = { uptimeS: Math.round((Date.now() - startedAt) / 1000), memMB: Math.round(mem.rss / 1048576), heapMB: Math.round(mem.heapUsed / 1048576),
+      node: process.version, commit: (process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local', dbMs, dbMB: Math.round(Number(extra.bytes) / 1048576 * 10) / 10,
+      rooms: lobby.rooms.size, errors: devLogEntries().filter(e => e.level === 'error').length };
+    return { ok: true, counts: { ...c, ...extra, bytes: undefined, online: lobby.onlineCount(), liveMatches: lobby.matches.size, queue: lobby.queue.length },
+      system, announcement: announcement(), maintenance: maintenance(),
       season: { id: season.id, name: season.name, startsAt: season.starts_at, endsAt: season.ends_at }, events };
   }));
 
@@ -41,7 +70,8 @@ export function createAdminApi(db, lobby, wrap) {
 
   r.get('/users/:id', wrap(async req => {
     const id = userId(req);
-    const u = await db.one(`SELECT id, username, coins, created_at, last_seen_at, suspended_until, suspend_reason, hero_id FROM users WHERE id = $1`, [id]);
+    const u = await db.one(`SELECT id, username, coins, created_at, last_seen_at, suspended_until, suspend_reason, hero_id, chat_muted_until,
+      (google_sub IS NOT NULL) AS google, avatar FROM users WHERE id = $1`, [id]);
     if (!u) throw new HttpError(404, 'Jugador no encontrado.');
     const collection = Object.fromEntries((await db.many('SELECT card_id, qty FROM collection WHERE user_id = $1 AND qty > 0', [id])).map(x => [x.card_id, x.qty]));
     const owned = (await db.many('SELECT item_id FROM owned_items WHERE user_id = $1', [id])).map(x => x.item_id);
@@ -137,6 +167,187 @@ export function createAdminApi(db, lobby, wrap) {
     const n = await currentSeason(db);
     return { ok: true, closed: s.name, next: n.name };
   }));
+
+  // ---------- Partidas en directo ----------
+  r.get('/live', wrap(async () => {
+    const matches = [...lobby.matches.values()].map(m => ({
+      id: m.id, mode: m.mode, round: m.round, phase: m.phase,
+      players: m.players.map(p => ({ id: p.userId, username: p.username, hp: p.hp, connected: p.connected !== false, confirmed: !!p.confirmed,
+        board: (p.board || []).map(l => l.map(u => ({ cardId: u.cardId, atk: u.atk, hp: u.hp }))), hand: (p.hand || []).length })),
+    }));
+    const queue = lobby.queue.map(q => ({ userId: q.userId, username: lobby.names.get(q.userId), since: q.since }));
+    const rooms = [...lobby.rooms.entries()].map(([code, room]) => ({ code, members: (room.members || []).map(m => lobby.names.get(m.userId ?? m) || String(m.userId ?? m)) }));
+    return { ok: true, matches, queue, rooms };
+  }));
+  r.post('/live/:id/end', wrap(async req => {
+    const m = lobby.matches.get(req.params.id);
+    if (!m) throw new HttpError(404, 'Esa partida ya no está en curso.');
+    await m.finish(null, 'admin');
+    return { ok: true };
+  }));
+
+  // ---------- Anuncio y mantenimiento ----------
+  r.post('/announce', wrap(async req => {
+    const text = String(req.body?.text || '').trim().slice(0, 300);
+    const hours = Number(req.body?.hours) || 24;
+    if (!text) throw new HttpError(400, 'Escribe el anuncio.');
+    const value = { text, until: new Date(Date.now() + Math.min(hours, 24 * 60) * 3600_000).toISOString(), by: req.user.username };
+    await setSetting(db, 'announcement', value);
+    lobby.io.emit('announce', value);
+    return { ok: true };
+  }));
+  r.delete('/announce', wrap(async () => { await setSetting(db, 'announcement', null); lobby.io.emit('announce', null); return { ok: true }; }));
+  r.post('/maintenance', wrap(async req => {
+    const on = !!req.body?.on;
+    const message = String(req.body?.message || '').trim().slice(0, 200) || 'El juego está en mantenimiento. Vuelve en un rato.';
+    await setSetting(db, 'maintenance', on ? { on: true, message } : null);
+    lobby.io.emit('maintenance', on ? { on: true, message } : null);
+    return { ok: true };
+  }));
+
+  // ---------- Herramientas sobre un jugador ----------
+  r.post('/users/:id/all-cards', wrap(async req => {
+    const id = userId(req);
+    const qty = Math.max(1, Math.min(10, Math.trunc(Number(req.body?.qty) || 2)));
+    if (!(await db.one('SELECT 1 FROM users WHERE id = $1', [id]))) throw new HttpError(404, 'Jugador no encontrado.');
+    await db.tx(async t => {
+      for (const c of CARDS) {
+        await t.query(`INSERT INTO collection (user_id, card_id, qty) VALUES ($1, $2, $3)
+          ON CONFLICT (user_id, card_id) DO UPDATE SET qty = GREATEST(collection.qty, EXCLUDED.qty)`, [id, c.id, qty]);
+      }
+      await log(t, id, 0, { by: req.user.username, action: 'todas_las_cartas', qty });
+    });
+    return { ok: true, cards: CARDS.length };
+  }));
+  r.post('/users/:id/all-items', wrap(async req => {
+    const id = userId(req);
+    for (const it of [...Object.keys(HERO_BY_ID), ...Object.keys(COSMETIC_BY_ID)])
+      await db.query('INSERT INTO owned_items (user_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, it]);
+    return { ok: true };
+  }));
+  r.post('/users/:id/password', wrap(async req => {
+    const id = userId(req);
+    const temp = randomBytes(6).toString('base64url').replace(/[-_]/g, 'x').slice(0, 10);
+    const { hash, salt } = await hashPassword(temp);
+    const u = await db.one('UPDATE users SET pass_hash = $1, pass_salt = $2 WHERE id = $3 RETURNING username', [hash, salt, id]);
+    if (!u) throw new HttpError(404, 'Jugador no encontrado.');
+    if (id !== req.user.id) { await db.query('DELETE FROM sessions WHERE user_id = $1', [id]); lobby.kick(id); }
+    return { ok: true, username: u.username, password: temp };
+  }));
+  r.post('/users/:id/rename', wrap(async req => {
+    const id = userId(req);
+    const name = String(req.body?.username || '').trim();
+    if (!USERNAME_RE.test(name)) throw new HttpError(400, 'El nombre debe tener entre 3 y 16 caracteres: letras, números o _.');
+    const taken = await db.one('SELECT id FROM users WHERE username_lc = $1 AND id <> $2', [name.toLowerCase(), id]);
+    if (taken) throw new HttpError(409, 'Ese nombre ya lo tiene otro jugador.');
+    await db.query('UPDATE users SET username = $1, username_lc = $2 WHERE id = $3', [name, name.toLowerCase(), id]);
+    lobby.names.set(id, name);
+    return { ok: true };
+  }));
+  r.post('/users/:id/mute', wrap(async req => {
+    const id = userId(req);
+    const hours = Number(req.body?.hours);
+    if (!(hours >= 0) || hours > 24 * 3650) throw new HttpError(400, 'Duración no válida.');
+    await db.query(`UPDATE users SET chat_muted_until = CASE WHEN $2::float = 0 THEN NULL ELSE now() + ($2::float * interval '1 hour') END WHERE id = $1`, [id, hours]);
+    return { ok: true };
+  }));
+  r.post('/users/:id/kick', wrap(async req => {
+    const id = userId(req);
+    if (id === req.user.id) throw new HttpError(400, 'No te puedes echar a ti mismo.');
+    lobby.kick(id);
+    return { ok: true };
+  }));
+  r.post('/users/:id/notify', wrap(async req => {
+    const id = userId(req);
+    const text = String(req.body?.text || '').trim().slice(0, 200);
+    if (!text) throw new HttpError(400, 'Escribe el aviso.');
+    lobby.send(id, 'notice', { text: `📢 ${text}` });
+    return { ok: true, online: lobby.isOnline(id) };
+  }));
+  r.get('/users/:id/matches', wrap(async req => {
+    const id = userId(req);
+    const rows = await db.many(`SELECT m.id, m.mode, m.winner, m.reason, m.rounds, m.final_hp, m.started_at, m.ended_at,
+        CASE WHEN m.p0 = $1 THEN 0 ELSE 1 END AS side, u.username AS opponent
+      FROM matches m JOIN users u ON u.id = CASE WHEN m.p0 = $1 THEN m.p1 ELSE m.p0 END
+      WHERE m.p0 = $1 OR m.p1 = $1 ORDER BY m.started_at DESC LIMIT 30`, [id]);
+    return { ok: true, matches: rows };
+  }));
+  r.get('/users/:id/decks', wrap(async req => {
+    const id = userId(req);
+    return { ok: true, decks: await db.many('SELECT id, name, cards, (id = (SELECT active_deck_id FROM users WHERE id = $1)) AS active FROM decks WHERE user_id = $1 ORDER BY id', [id]) };
+  }));
+
+  // ---------- Economía ----------
+  r.post('/bulk/coins', wrap(async req => {
+    const amount = Math.trunc(Number(req.body?.amount));
+    const note = String(req.body?.note || '').slice(0, 100);
+    if (!(amount > 0 && amount <= 10000)) throw new HttpError(400, 'Entre 1 y 10.000 doblones.');
+    const n = await db.tx(async t => {
+      const ids = (await t.many('UPDATE users SET coins = coins + $1 WHERE suspended_until IS NULL OR suspended_until < now() RETURNING id', [amount])).map(x => x.id);
+      for (const uid of ids) await log(t, uid, amount, { by: req.user.username, action: 'regalo_a_todos', note });
+      return ids.length;
+    });
+    lobby.io.emit('notice', { text: `🎁 ¡Regalo para toda la tripulación: +${amount} doblones!${note ? ' ' + note : ''}` });
+    return { ok: true, players: n };
+  }));
+  r.get('/ledger', wrap(async req => {
+    const rows = await db.many(`SELECT l.id, l.amount, l.reason, l.detail, l.created_at, u.username FROM ledger l JOIN users u ON u.id = l.user_id
+      ORDER BY l.id DESC LIMIT 150`);
+    return { ok: true, ledger: rows };
+  }));
+
+  // ---------- Denuncias de mensajes ----------
+  r.get('/reports', wrap(async () => {
+    const rows = await db.many(`SELECT r.id, r.reason, r.created_at, r.resolved_at, m.id AS message_id, m.body, m.deleted, m.created_at AS sent_at,
+        a.id AS from_id, a.username AS from_name, b.username AS reporter
+      FROM reports r JOIN messages m ON m.id = r.message_id JOIN users a ON a.id = m.from_id JOIN users b ON b.id = r.reporter_id
+      ORDER BY (r.resolved_at IS NULL) DESC, r.id DESC LIMIT 100`);
+    return { ok: true, reports: rows.map(x => ({ ...x, message_id: Number(x.message_id) })) };
+  }));
+  r.post('/reports/:id/resolve', wrap(async req => {
+    const rep = await db.one('SELECT r.id, m.id AS message_id, m.from_id FROM reports r JOIN messages m ON m.id = r.message_id WHERE r.id = $1', [Number(req.params.id)]);
+    if (!rep) throw new HttpError(404, 'Denuncia no encontrada.');
+    if (req.body?.deleteMessage) await db.query('UPDATE messages SET deleted = true WHERE id = $1', [rep.message_id]);
+    const hours = Number(req.body?.muteHours) || 0;
+    if (hours > 0) await db.query(`UPDATE users SET chat_muted_until = now() + ($2::float * interval '1 hour') WHERE id = $1`, [rep.from_id, hours]);
+    await db.query('UPDATE reports SET resolved_at = now() WHERE message_id = $1', [rep.message_id]);
+    return { ok: true };
+  }));
+
+  // ---------- Estadísticas ----------
+  r.get('/stats', wrap(async () => {
+    const owned = await db.many(`SELECT card_id, sum(qty)::int AS copies, count(*)::int AS players FROM collection WHERE qty > 0 GROUP BY card_id`);
+    const inDecks = await db.many(`SELECT c AS card_id, count(*)::int AS n FROM decks d JOIN users u ON u.active_deck_id = d.id, jsonb_array_elements_text(d.cards::jsonb) AS c GROUP BY c`).catch(() => []);
+    const byDay = await db.many(`SELECT to_char(date_trunc('day', ended_at), 'YYYY-MM-DD') AS day, count(*)::int AS n FROM matches
+      WHERE ended_at > now() - interval '14 days' AND reason <> 'server_restart' GROUP BY 1 ORDER BY 1`);
+    const signups = await db.many(`SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, count(*)::int AS n FROM users
+      WHERE created_at > now() - interval '14 days' GROUP BY 1 ORDER BY 1`);
+    const reasons = await db.many(`SELECT reason, count(*)::int AS n FROM matches WHERE ended_at IS NOT NULL GROUP BY reason ORDER BY n DESC`);
+    const economy = await db.one(`SELECT coalesce(sum(coins),0)::int AS total, coalesce(round(avg(coins)),0)::int AS avg, coalesce(max(coins),0)::int AS max FROM users`);
+    const spend = await db.many(`SELECT reason, sum(amount)::int AS total, count(*)::int AS n FROM ledger WHERE created_at > now() - interval '30 days' GROUP BY reason ORDER BY reason`);
+    const O = Object.fromEntries(owned.map(x => [x.card_id, x])), D = Object.fromEntries(inDecks.map(x => [x.card_id, x.n]));
+    return { ok: true, cards: CARDS.map(c => ({ id: c.id, copies: O[c.id]?.copies || 0, players: O[c.id]?.players || 0, inActiveDecks: D[c.id] || 0 })),
+      byDay, signups, reasons, economy, spend };
+  }));
+
+  // ---------- Registro y copia de seguridad ----------
+  r.get('/logs', wrap(async () => ({ ok: true, server: devLogEntries(),
+    admin: await db.many('SELECT id, admin_name, action, detail, created_at FROM admin_log ORDER BY id DESC LIMIT 100') })));
+  r.delete('/logs', wrap(async () => { clearDevLog(); return { ok: true }; }));
+  r.get('/export', wrap(async (req, res) => {
+    const data = {
+      exportedAt: new Date().toISOString(), version: 1,
+      users: await db.many('SELECT id, username, avatar, hero_id, card_back, coins, active_deck_id, created_at, last_seen_at, suspended_until FROM users ORDER BY id'),
+      collection: await db.many('SELECT user_id, card_id, qty FROM collection WHERE qty > 0 ORDER BY user_id'),
+      owned_items: await db.many('SELECT user_id, item_id FROM owned_items ORDER BY user_id'),
+      decks: await db.many('SELECT id, user_id, name, cards FROM decks ORDER BY id'),
+      season_stats: await db.many('SELECT * FROM season_stats'),
+      seasons: await db.many('SELECT * FROM seasons ORDER BY id'),
+    };
+    res.setHeader('Content-Disposition', `attachment; filename="cinco-mareas-copia-${new Date().toISOString().slice(0, 10)}.json"`);
+    return data;
+  }));
+  r.get('/config', wrap(async () => ({ ok: true, config: GAME_CONFIG })));
 
   return r;
 }

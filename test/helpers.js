@@ -16,7 +16,7 @@ export function testConfig(over = {}) {
 export async function boot(cfg = testConfig()) {
   const srv = await startServer({ port: 0, databaseUrl: TEST_DB, cfg, quiet: true });
   await srv.db.query(`TRUNCATE users, sessions, collection, owned_items, decks, seasons, game_events, season_stats,
-    season_claims, matches, match_rewards, friendships, invites, ledger RESTART IDENTITY CASCADE`);
+    season_claims, matches, match_rewards, friendships, invites, ledger, messages, blocks, reports, settings, admin_log RESTART IDENTITY CASCADE`);
   const base = `http://localhost:${srv.port}`;
   const api = async (path, { method = 'GET', body, token } = {}) => {
     const r = await fetch(base + '/api' + path, {
