@@ -1,7 +1,8 @@
 // API REST (JSON) para cuentas y metajuego. Todas las rutas, salvo
 // registro e inicio de sesión, exigen el token de sesión.
 import express from 'express';
-import { userFromToken, destroySession, rateLimit } from './auth.js';
+import { userFromToken, destroySession, rateLimit, isAdmin, suspensionMessage } from './auth.js';
+import { createAdminApi } from './admin.js';
 import { HttpError } from './errors.js';
 import * as accounts from './services/accounts.js';
 import * as coll from './services/collection.js';
@@ -26,6 +27,8 @@ export function createApi(db, lobby) {
       const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const user = await userFromToken(db, token);
       if (!user) return res.status(401).json({ ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar.' });
+      const sus = suspensionMessage(user);
+      if (sus) return res.status(401).json({ ok: false, error: sus });
       req.user = user; req.token = token;
       next();
     } catch (e) { next(e); }
@@ -38,6 +41,8 @@ export function createApi(db, lobby) {
 
   r.post('/register', wrap(async req => { limit(req); return { ok: true, ...(await accounts.register(db, req.body.username, req.body.password)) }; }));
   r.post('/login', wrap(async req => { limit(req); return { ok: true, ...(await accounts.login(db, req.body.username, req.body.password)) }; }));
+  r.get('/config', (req, res) => res.json({ ok: true, googleClientId: process.env.GOOGLE_CLIENT_ID || null }));
+  r.post('/google', wrap(async req => { limit(req); return { ok: true, ...(await accounts.loginWithGoogle(db, req.body?.credential)) }; }));
   r.post('/logout', auth, wrap(async req => { await destroySession(db, req.token); }));
 
   // Resumen para el menú de inicio: perfil, temporada, eventos, notificaciones.
@@ -96,6 +101,10 @@ export function createApi(db, lobby) {
     await friends.removeFriend(db, req.user.id, Number(req.params.id));
     lobby.send(Number(req.params.id), 'friends:changed', {});
   }));
+
+  // Panel de administración (solo cuentas de ADMIN_USERNAMES)
+  r.use('/admin', auth, (req, res, next) => isAdmin(req.user) ? next() : res.status(403).json({ ok: false, error: 'Solo para administradores.' }),
+    createAdminApi(db, lobby, wrap));
 
   r.use((req, res) => res.status(404).json({ ok: false, error: 'Ruta no encontrada.' }));
   return r;

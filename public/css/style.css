@@ -408,3 +408,18 @@ table.lb tr.me { background: rgba(226,179,74,.15); }
   body.in-match .board { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
   body.in-match .pbar, body.in-match .hand, body.in-match .hand-info { flex: none; }
 }
+
+/* Panel de administración */
+.admin { display: grid; gap: 1rem; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.admin-stats .panel { padding: .5rem; }
+.admin input, .admin select { min-height: 36px; }
+.admin-users { max-height: 60vh; overflow: auto; margin-top: .6rem; }
+.admin-detail h3 { margin-top: 1rem; color: var(--gold); }
+label.inline { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; }
+
+.google-box { display: grid; justify-items: center; gap: .6rem; }
+.google-box .or { width: 100%; display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .85rem; }
+.google-box .or::before, .google-box .or::after { content: ''; flex: 1; height: 1px; background: #6b4a2c; }
+.center-screen.auth { align-content: center; gap: .6rem; }
+.legal { text-align: center; }

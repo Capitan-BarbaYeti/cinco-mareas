@@ -35,7 +35,35 @@ export function renderAuth(root, onDone) {
     h('h1.title', 'Cinco Mareas'),
     h('p.tagline', 'Batallas de cartas piratas en cinco carriles. Prepara tu formación en secreto, revela y que hable el acero.'),
     h('label', 'Nombre de pirata', user), h('label', 'Contraseña', pass), err, submit, hint, toggle);
+  // Botón «Entrar con Google» (solo si el servidor tiene configurado el Client ID)
+  const gbox = h('div.google-box');
+  form.insertBefore(gbox, form.querySelector('label'));
+  (async () => {
+    try {
+      const cfg = await api('/config');
+      if (!cfg.googleClientId) return;
+      await new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = rej;
+        document.head.append(sc);
+      });
+      /* global google */
+      google.accounts.id.initialize({
+        client_id: cfg.googleClientId,
+        callback: async ({ credential }) => {
+          err.textContent = '';
+          try {
+            const r = await api('/google', { method: 'POST', body: { credential } });
+            setToken(r.token); location.hash = '#/inicio'; await onDone();
+          } catch (ex) { err.textContent = ex.message; }
+        },
+      });
+      const btn = h('div');
+      gbox.append(btn, h('div.or', h('span', 'o con nombre de pirata')));
+      google.accounts.id.renderButton(btn, { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', locale: 'es' });
+    } catch { /* sin Google: queda el registro normal */ }
+  })();
   setMode('login');
-  clear(root).append(h('div.center-screen.auth', form));
+  clear(root).append(h('div.center-screen.auth', form, h('p.small.muted.legal', h('a', { href: '/privacidad.html' }, 'Privacidad'), ' · ', h('a', { href: '/condiciones.html' }, 'Condiciones'))));
   user.focus();
 }

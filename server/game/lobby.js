@@ -5,7 +5,7 @@
 import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { Match } from './match.js';
-import { userFromToken } from '../auth.js';
+import { userFromToken, suspensionMessage } from '../auth.js';
 import { getPlayableDeck } from '../services/collection.js';
 import { currentSeason, recordMatchEnd } from '../services/seasons.js';
 import { friendIds, areFriends } from '../services/friends.js';
@@ -27,12 +27,21 @@ export class Lobby {
     io.use(async (socket, next) => {
       try {
         const user = await userFromToken(db, socket.handshake.auth?.token);
-        if (!user) return next(new Error('unauthorized'));
+        if (!user || suspensionMessage(user)) return next(new Error('unauthorized'));
         socket.data.user = user;
         next();
       } catch (e) { next(new Error('server_error')); }
     });
     io.on('connection', s => this.onConnection(s));
+  }
+
+  // Expulsa a un jugador (suspensión): cierra sus conexiones y lo saca de colas y salas.
+  kick(userId) {
+    this.leaveQueue(userId);
+    if (this.userRoom.has(userId)) this.leaveRoom(userId);
+    const m = this.matches.get(this.userMatch.get(userId));
+    if (m) m.surrender(userId);
+    for (const s of [...(this.sockets.get(userId) || [])]) s.disconnect(true);
   }
 
   shutdown() {

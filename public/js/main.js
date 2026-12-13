@@ -10,6 +10,7 @@ import { renderShop } from './views/shop.js';
 import { renderSeason } from './views/season.js';
 import { renderFriends } from './views/friends.js';
 import { renderMatch } from './views/match.js';
+import { renderAdmin } from './views/admin.js';
 
 const app = document.getElementById('app');
 const ROUTES = {
@@ -19,6 +20,7 @@ const ROUTES = {
   tienda: { label: 'Tienda', icon: 'anchor', render: renderShop },
   temporada: { label: 'Temporada', icon: 'compass', render: renderSeason },
   amigos: { label: 'Amigos', icon: 'parrot', render: renderFriends },
+  admin: { label: 'Admin', icon: 'compass', render: renderAdmin, adminOnly: true },
 };
 
 let cleanup = null;
@@ -31,7 +33,7 @@ function buildShell() {
   const avatarBox = h('span');
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
-    Object.entries(ROUTES).map(([k, r]) => h('a.navlink', { href: '#/' + k, 'data-route': k },
+    Object.entries(ROUTES).filter(([, r]) => !r.adminOnly || store.me?.profile?.isAdmin).map(([k, r]) => h('a.navlink', { href: '#/' + k, 'data-route': k },
       h('span.navicon', { html: artSvg(r.icon, 'comun', { bg: false }) }), h('span', r.label))));
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio' }, h('span.brand-mark', { html: artSvg('anchor', 'comun', { bg: false }) }), h('span', 'Cinco Mareas')),
@@ -65,7 +67,9 @@ async function openProfile() {
     return b;
   }));
   const animToggle = h('input', { type: 'checkbox', checked: prefs.anim, onchange: e => { prefs.anim = e.target.checked; } });
+  const nameIn = h('input', { value: p.username, maxlength: 16, 'aria-label': 'Nombre de pirata' });
   const body = h('div.profile',
+    h('h3', 'Nombre de pirata'), nameIn, p.google ? h('p.small.muted', `Entras con Google (${p.email}). Tu correo no lo ve nadie.`) : null,
     h('h3', 'Avatar'), pick(store.me.avatars.map(a => ({ value: a })), 'avatar', a => avatarEl(a.value, 44)),
     h('h3', 'Héroe'), pick(HEROES.map(x => ({ value: x.id, locked: !owned.has(x.id), title: owned.has(x.id) ? x.name : `${x.name} (en la tienda)` })), 'heroId',
       x => h('div.pick-hero', { html: artSvg(HERO_BY_ID[x.value].art, 'comun', { bg: false }) })),
@@ -75,7 +79,10 @@ async function openProfile() {
     h('p.muted', `Pirata desde ${new Date(p.createdAt).toLocaleDateString('es-ES')}`));
   const r = await modal(`Perfil de ${p.username}`, body, [{ label: 'Cerrar sesión', value: 'logout', danger: true }, { label: 'Cancelar', value: null }, { label: 'Guardar', value: 'save', primary: true }]);
   if (r === 'save') {
-    try { await api('/me', { method: 'PUT', body: sel }); await refreshMe(); toast('Perfil guardado.'); } catch (e) { toast(e.message, 'error'); }
+    try {
+      const body2 = { ...sel, ...(nameIn.value.trim() !== p.username ? { username: nameIn.value.trim() } : {}) };
+      await api('/me', { method: 'PUT', body: body2 }); await refreshMe(); toast('Perfil guardado.');
+    } catch (e) { toast(e.message, 'error'); }
   } else if (r === 'logout') {
     try { await api('/logout', { method: 'POST' }); } catch {}
     setToken(null); location.hash = '#/entrar'; location.reload();
