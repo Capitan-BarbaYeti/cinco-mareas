@@ -100,6 +100,7 @@ export function connectSocket() {
   socket.on('missions:update', d => emitLocal('missions:update', d));
   socket.on('gift:update', d => emitLocal('gift:update', d));
   socket.on('pass:update', d => emitLocal('pass:update', d));
+  socket.on('arena:up', d => emitLocal('arena:up', d));
   socket.on('announce', a => { store.announcement = a; emitLocal('announce', a); if (a?.text) toast(`📢 ${a.text}`); });
   socket.on('maintenance', m => { store.maintenance = m; emitLocal('maintenance', m); if (m?.on) toast(`🔧 ${m.message}`, 'error'); else toast('🔧 Mantenimiento terminado. ¡A jugar!'); });
   socket.on('friends:changed', () => emitLocal('friends', null));
@@ -239,8 +240,18 @@ export function cardDetail(cardId, extra) {
       h('p', h('b', 'BFF: '), c.bff ? 'Sí — puede compartir carril con otro personaje.' : 'No — necesita un compañero con BFF para compartir carril.'),
       c.abilities.length ? h('ul', c.abilities.map(a => h('li', abilityText(a)))) : h('p', 'Sin habilidades especiales.'),
       h('p.muted', h('i', c.desc)),
+      arenaLine(cardId),
       h('button.btn.small', { onclick: () => import('./sfx.js').then(m => { m.cardVoice(cardId, 'place'); setTimeout(() => m.cardVoice(cardId, 'attack'), 450); }) }, '▶ Oír su sonido'),
       extra || null)));
+}
+
+// En qué arena se desbloquea una carta (para los cofres)
+import { CARD_ARENA, ARENAS } from '/shared/arenas.js';
+export function arenaLine(cardId) {
+  const n = CARD_ARENA[cardId];
+  if (!n) return null;
+  const mine = store.me?.arena?.arena || 1;
+  return h('p.small' + (n > mine ? '.locked-note' : '.muted'), `${ARENAS[n - 1].icon} Arena ${n}: ${ARENAS[n - 1].name}` + (n > mine ? ' — aún no te sale en los cofres (se consigue por intercambio)' : ''));
 }
 
 // Dibujo de tu pirata (se cachea por aspecto para no redibujar al cambiar de pestaña)

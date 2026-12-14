@@ -81,6 +81,12 @@ export async function renderHome(root) {
   const tide = me.tide;
   clear(root).append(h('div.home',
     giftSlot,
+    me.arena ? h('a.panel.arena-home', { href: '#/arenas' },
+      h('div.arena-art', { html: artImg('arena_' + me.arena.arena) }),
+      h('div', h('div.small.muted', `Arena ${me.arena.arena} de 10`), h('h2', `${me.arena.icon} ${me.arena.name}`),
+        h('div.trophies-big', `🏆 ${me.arena.trophies}`),
+        me.arena.next ? h('div.rank-bar', h('span', { style: { width: Math.round(100 * (me.arena.trophies - me.arena.floor) / (me.arena.next.min - me.arena.floor)) + '%', background: 'var(--gold)' } })) : null,
+        h('div.small.muted', me.arena.next ? `Siguiente: ${me.arena.next.name} (${me.arena.next.min} copas) · Ver camino de arenas` : '¡Última arena! · Ver arenas'))) : null,
     tide ? h('section.panel.tide-panel', h('div.tide-icon', tide.icon), h('div',
       h('div.small.muted', 'Marea de la semana'), h('h2', tide.name), h('p', tide.desc),
       tide.endsAt ? h('p.small.muted', `Cambia en ${timeLeft(tide.endsAt)}. Se aplica a las partidas online, contra bots y de torneo.`) : h('p.small.muted', 'Se aplica a las partidas online, contra bots y de torneo.'))) : null,

@@ -62,7 +62,9 @@ export async function renderSpares(box) {
     const look = h('button.btn.small', { onclick: e => busy(e.target, async () => {
       const r = await api('/spares/' + encodeURIComponent(who.value.trim()));
       for (const k of Object.keys(want)) delete want[k];
-      clear(theirsBox).append(h('h3', `Pides a ${r.user}`), sideSel(r.spares, want, 'pides'));
+      const f = await api('/trades/fee?to=' + encodeURIComponent(who.value.trim())).catch(() => ({}));
+      clear(theirsBox).append(h('h3', `Pides a ${r.user}`), sideSel(r.spares, want, 'pides'),
+        f.fee ? h('p.small.locked-note', `🏆 Os separan ${f.gap} copas: este intercambio cuesta ${f.fee} doblones a cada uno (se cobra al aceptarlo).`) : h('p.small.muted', '🏆 Estáis cerca en copas: el intercambio es gratis.'));
       send.disabled = !Object.keys(r.spares).length;
     }) }, 'Ver sus repetidas');
     clear(tradeBox).append(h('h2', '🔄 Proponer intercambio'),
@@ -75,10 +77,11 @@ export async function renderSpares(box) {
       h('div.row.spread', h('b', t.mine ? `Para ${t.toName}` : `De ${t.fromName}`), h('span.small.muted', `${STATUS[t.status]} · ${new Date(t.resolvedAt || t.createdAt).toLocaleString('es-ES')}`)),
       h('div.small', t.mine ? 'Das: ' : 'Te da: ', h('b', listText(t.give))),
       h('div.small', t.mine ? 'Pides: ' : 'Te pide: ', h('b', listText(t.want))),
+      t.fee ? h('div.small.locked-note', `Peaje por diferencia de copas: ${t.fee} doblones cada uno`) : null,
       t.status !== 'open' ? null : t.mine
         ? h('button.btn.small', { onclick: e => busy(e.target, async () => { await api(`/trades/${t.id}/cancel`, { method: 'POST' }); toast('Oferta cancelada.'); await load(); }) }, 'Cancelar')
         : h('div.row', h('button.btn.small.gold', { onclick: async e => {
-            if (!(await confirmBox('Aceptar intercambio', `Recibes ${listText(t.give)} y entregas ${listText(t.want)}. ¿Aceptar?`, 'Aceptar'))) return;
+            if (!(await confirmBox('Aceptar intercambio', `Recibes ${listText(t.give)} y entregas ${listText(t.want)}.${t.fee ? ` Por la diferencia de copas, pagáis ${t.fee} doblones cada uno.` : ''} ¿Aceptar?`, 'Aceptar'))) return;
             busy(e.target, async () => { await api(`/trades/${t.id}/accept`, { method: 'POST' }); toast('¡Intercambio hecho!'); await refreshMe(); await load(); });
           } }, 'Aceptar'),
           h('button.btn.small.danger', { onclick: e => busy(e.target, async () => { await api(`/trades/${t.id}/decline`, { method: 'POST' }); toast('Oferta rechazada.'); await load(); }) }, 'Rechazar')));

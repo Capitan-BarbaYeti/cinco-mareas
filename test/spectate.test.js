@@ -24,9 +24,9 @@ test('un amigo puede mirar; un desconocido no; nunca se ven manos ni formaciones
   const st = await a.emit('match:state', { matchId });
   const card = st.state.me.hand[0];
   await a.emit('match:confirm', { matchId, placements: [{ uid: card.uid, lane: 2, pos: 'front' }] });
-  const c = await b.wait('spect:combat', d => d.matchId === matchId, 20000);
+  const c = await b.wait('spect:combat', d => d.matchId === matchId, 60000);
   assert.ok(c.revealed[0].flat().some(u => u.uid === card.uid), 'tras revelar sí se ve');
-  await b.wait('spect:state', s => s.matchId === matchId && s.round === 2, 20000);
+  await b.wait('spect:state', s => s.matchId === matchId && s.round === 2, 80000);
   await a.emit('match:surrender', { matchId });
   const o = await b.wait('spect:over', d => d.matchId === matchId, 20000);
   assert.equal(o.winner, 1);

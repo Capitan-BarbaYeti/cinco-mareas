@@ -8,6 +8,7 @@ const isPx = k => typeof k === 'string' && k.startsWith('px:') && !!pirateItem(.
 const ALL_PX = PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null || i.pass).map(i => pirateItemKey(c.id, i.id)));
 import { currentSeason } from './services/seasons.js';
 import * as shop from './services/shop.js';
+import * as arenas from './services/arenas.js';
 import { CARDS } from '../shared/cards.js';
 import { unlockPortraits, portraitText } from './services/trade.js';
 import { hashPassword, USERNAME_RE } from './auth.js';
@@ -78,7 +79,7 @@ export function createAdminApi(db, lobby, wrap) {
   r.get('/users/:id', wrap(async req => {
     const id = userId(req);
     const u = await db.one(`SELECT id, username, coins, created_at, last_seen_at, suspended_until, suspend_reason, hero_id, chat_muted_until,
-      (google_sub IS NOT NULL) AS google, avatar FROM users WHERE id = $1`, [id]);
+      (google_sub IS NOT NULL) AS google, avatar, trophies, arena FROM users WHERE id = $1`, [id]);
     if (!u) throw new HttpError(404, 'Jugador no encontrado.');
     const collection = Object.fromEntries((await db.many('SELECT card_id, qty FROM collection WHERE user_id = $1 AND qty > 0', [id])).map(x => [x.card_id, x.qty]));
     const owned = (await db.many('SELECT item_id FROM owned_items WHERE user_id = $1', [id])).map(x => x.item_id);
@@ -349,6 +350,14 @@ export function createAdminApi(db, lobby, wrap) {
     lobby.send(id, 'notice', { text: `🎁 ¡Te han regalado ${n > 1 ? n + ' × ' : 'un '}${chest.name}!${req.body?.note ? ' «' + String(req.body.note).slice(0, 100) + '»' : ''} Ábrelo en Inicio cuando quieras.` });
     lobby.send(id, 'gift:update', {});
     return { ok: true, n };
+  }));
+  r.post('/users/:id/trophies', wrap(async req => {
+    const id = userId(req), v = Math.trunc(Number(req.body?.value));
+    if (!Number.isFinite(v) || v < 0 || v > 100000) throw new HttpError(400, 'Valor no válido.');
+    const u = await db.one('SELECT trophies FROM users WHERE id = $1', [id]);
+    if (req.body?.resetArena) await db.query('UPDATE users SET trophies = $2, arena = 1 WHERE id = $1', [id, 0]);
+    const res = await arenas.addTrophies(db, lobby, id, v - (req.body?.resetArena ? 0 : u.trophies), 'admin');
+    return { ok: true, trophies: res?.trophies ?? v, arena: res?.arena };
   }));
   r.post('/bulk/chests', wrap(async req => {
     const ids = (await db.many('SELECT id FROM users WHERE suspended_until IS NULL OR suspended_until < now()')).map(x => x.id);

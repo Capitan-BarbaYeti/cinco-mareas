@@ -11,6 +11,8 @@ import { GAME_CONFIG } from '../../shared/config.js';
 import { HttpError } from '../errors.js';
 import { areFriends, friendIds } from '../services/friends.js';
 import * as missions from '../services/missions.js';
+import * as arenas from '../services/arenas.js';
+import { TROPHIES } from '../../shared/arenas.js';
 
 const TC = () => GAME_CONFIG.tournaments;
 const nextPow2 = n => { let p = 2; while (p < n) p *= 2; return p; };
@@ -353,6 +355,13 @@ export class Tournaments {
         await q.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'torneo_premio_ganado', $3)`, [uid, coins, JSON.stringify({ tournament: t.id })]);
       }
     });
+    // Copas según hasta dónde llegó cada uno.
+    const T = TROPHIES.tournament;
+    const wins = Object.fromEntries((await this.db.many(`SELECT winner, count(*)::int AS n FROM tournament_matches WHERE tournament_id = $1 AND winner IS NOT NULL AND p0 IS NOT NULL AND p1 IS NOT NULL GROUP BY winner`, [t.id])).map(r => [r.winner, r.n]));
+    for (const p of await this.players(t.id)) {
+      const n = p.user_id === champ ? T.champion : p.user_id === runner ? T.runnerUp : T.base + T.perWin * (wins[p.user_id] || 0);
+      await arenas.addTrophies(this.db, this.lobby, p.user_id, n, 'tournament').catch(() => {});
+    }
     const names = Object.fromEntries((await this.players(t.id)).map(p => [p.user_id, p.username]));
     this.notify(champ, `🏆🥇 ¡Eres el campeón del torneo «${t.name}»!${p1 ? ` Ganas ${p1} doblones.` : ''}`);
     if (runner) this.notify(runner, `🏆🥈 Subcampeón del torneo «${t.name}».${p2 ? ` Ganas ${p2} doblones.` : ''}`);

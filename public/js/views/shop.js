@@ -35,6 +35,7 @@ export async function renderShop(root) {
     const pct = v => (v * 100 < 1 ? (v * 100).toFixed(1) : Math.round(v * 100)) + ' %';
     body.append(
       h('h2', 'Cofres'),
+      h('p.small.muted', `En los cofres solo salen cartas de tu arena (${store.me.arena?.arena || 1}: ${store.me.arena?.name || ''}) y de las anteriores. `, h('a', { href: '#/arenas' }, 'Ver arenas')),
       h('div.chest-row', shop.chests.map(c => h('section.panel.chest-offer.' + c.id,
         h('div.chest-art', { html: artImg(c.id, { bg: false }) }),
         h('h3', c.name),
@@ -42,9 +43,11 @@ export async function renderShop(root) {
         h('ul.odds', RARITIES.map(r => h('li.r-' + r, h('span', RARITY_LABEL[r]), h('b', c.odds[r] ? pct(c.odds[r]) : '—')))),
         c.pool ? h('details.chest-pool', h('summary.small', `Solo cartas fantasmales (${c.pool.length}) · ver cuáles`), h('p.small', c.pool.map(id => CARD_BY_ID[id]?.name).filter(Boolean).join(' · '))) : null,
         c.refundChance ? h('p.small.gold-note', `✨ ${pct(c.refundChance)} de probabilidad de que te devuelva los ${c.price} doblones.`) : null,
-        h('button.btn.gold.big', { onclick: e => buy(e.target, 'chest', c.id, c.name, c.price) }, `Abrir por ${c.price} ●`),
+        (shop.chestArena?.[c.id] || 1) > (store.me.arena?.arena || 1)
+          ? h('a.btn.big', { href: '#/arenas' }, `🔒 Se desbloquea en la arena ${shop.chestArena[c.id]}`)
+          : h('button.btn.gold.big', { onclick: e => buy(e.target, 'chest', c.id, c.name, c.price) }, `Abrir por ${c.price} ●`),
         h('div.row.multi-open', h('span.small.muted', 'Varios seguidos:'), ...[3, 5, 10].map(n => h('button.btn.small', {
-          disabled: store.me.profile.coins < c.price * n, title: `${n} cofres por ${c.price * n} doblones`,
+          disabled: store.me.profile.coins < c.price * n || (shop.chestArena?.[c.id] || 1) > (store.me.arena?.arena || 1), title: `${n} cofres por ${c.price * n} doblones`,
           onclick: e => buy(e.target, 'chest', c.id, c.name, c.price, n) }, `×${n}`)))))),
       h('section.panel.row.spread', h('div', h('h2', '🏴‍☠️ Ropa y complementos para tu pirata'), h('p.small.muted', 'Se prueban y se compran en Mi pirata.')), h('a.btn.gold', { href: '#/pirata' }, 'Ir a Mi pirata')),
       h('h2', 'Cosméticos'),

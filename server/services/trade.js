@@ -1,4 +1,5 @@
 // Repetidas: retratos de carta (logro), desguace por doblones e intercambios entre jugadores.
+import { tradeFee } from '../../shared/arenas.js';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { CARDS, CARD_BY_ID } from '../../shared/cards.js';
 import { HttpError } from '../errors.js';
@@ -87,8 +88,11 @@ export async function propose(db, fromId, toName, give, want) {
   if (open >= eco().maxOpenTrades) throw new HttpError(400, `Ya tienes ${open} ofertas abiertas. Cancela alguna antes.`);
   if (!enough(await spares(db, fromId), give)) throw new HttpError(400, 'No tienes esas cartas repetidas para ofrecer.');
   if (!enough(await spares(db, to.id), want)) throw new HttpError(400, `${to.username} no tiene esas cartas repetidas.`);
-  const t = await db.one('INSERT INTO trades (from_id, to_id, give, want) VALUES ($1, $2, $3, $4) RETURNING id', [fromId, to.id, JSON.stringify(give), JSON.stringify(want)]);
-  return { id: t.id, toId: to.id, toName: to.username };
+  const tr = (await db.many('SELECT id, trophies, coins FROM users WHERE id = ANY($1)', [[fromId, to.id]]));
+  const fee = tradeFee(tr[0].trophies, tr[1].trophies);
+  if (fee && tr.find(x => x.id === fromId).coins < fee) throw new HttpError(400, `Por la diferencia de copas, este intercambio cuesta ${fee} doblones a cada uno y no te llega.`);
+  const t = await db.one('INSERT INTO trades (from_id, to_id, give, want, fee) VALUES ($1, $2, $3, $4, $5) RETURNING id', [fromId, to.id, JSON.stringify(give), JSON.stringify(want), fee]);
+  return { id: t.id, toId: to.id, toName: to.username, fee };
 }
 
 export async function listTrades(db, userId) {
@@ -98,7 +102,7 @@ export async function listTrades(db, userId) {
     WHERE (t.from_id = $1 OR t.to_id = $1) AND (t.status = 'open' OR t.resolved_at > now() - interval '7 days')
     ORDER BY (t.status = 'open') DESC, t.id DESC LIMIT 40`, [userId]);
   return rows.map(r => ({ id: r.id, fromId: r.from_id, toId: r.to_id, fromName: r.from_name, toName: r.to_name, give: r.give, want: r.want,
-    status: r.status, mine: r.from_id === userId, createdAt: r.created_at, resolvedAt: r.resolved_at }));
+    status: r.status, fee: r.fee || 0, mine: r.from_id === userId, createdAt: r.created_at, resolvedAt: r.resolved_at }));
 }
 
 export async function respond(db, userId, tradeId, action) {
@@ -127,6 +131,17 @@ export async function respond(db, userId, tradeId, action) {
     const fromSp = tr.from_id === a ? sa : sb, toSp = tr.to_id === a ? sa : sb;
     if (!enough(fromSp, tr.give)) throw new HttpError(409, 'Quien hizo la oferta ya no tiene esas cartas repetidas.');
     if (!enough(toSp, tr.want)) throw new HttpError(409, 'Ya no tienes esas cartas repetidas.');
+    // Peaje por diferencia de copas: lo pagan los dos al aceptar (se recalcula por si cambiaron las copas).
+    const us = await t.many('SELECT id, trophies, coins FROM users WHERE id = ANY($1) FOR UPDATE', [[tr.from_id, tr.to_id]]);
+    const fee = tradeFee(us[0].trophies, us[1].trophies);
+    if (fee) {
+      for (const u of us) if (u.coins < fee) throw new HttpError(400, u.id === userId ? `Este intercambio cuesta ${fee} doblones a cada uno por la diferencia de copas y no te llega.` : `Quien hizo la oferta no tiene los ${fee} doblones del peaje por diferencia de copas.`);
+      for (const u of us) {
+        await t.query('UPDATE users SET coins = coins - $1 WHERE id = $2', [fee, u.id]);
+        await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'peaje_intercambio', $3)`, [u.id, -fee, JSON.stringify({ trade: tradeId })]);
+      }
+      await t.query('UPDATE trades SET fee = $2 WHERE id = $1', [tradeId, fee]);
+    }
     const move = async (from, to, cards) => {
       for (const [id, n] of Object.entries(cards)) {
         await t.query('UPDATE collection SET qty = qty - $3 WHERE user_id = $1 AND card_id = $2', [from, id, n]);

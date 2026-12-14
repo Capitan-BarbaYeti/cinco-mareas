@@ -14,6 +14,8 @@ import * as progress from './services/progress.js';
 import * as trade from './services/trade.js';
 import * as missions from './services/missions.js';
 import * as pass from './services/pass.js';
+import * as arenaSvc from './services/arenas.js';
+import { tradeFee } from '../shared/arenas.js';
 import { rankInfo } from '../shared/ranks.js';
 import { GHOST_RANK } from '../shared/pirate.js';
 import { GAME_CONFIG } from '../shared/config.js';
@@ -60,11 +62,11 @@ export function createApi(db, lobby) {
     // Todo lo que no depende de otra cosa se pide a la vez (antes iba en fila y tardaba).
     await trade.unlockPortraits(db, uid);
     await seasons.currentSeason(db); // primero: si la temporada acaba de terminar, se cierra y se paga antes de leer nada
-    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday, dailyMissions, streak, gifts, passInfo] = await Promise.all([
+    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday, dailyMissions, streak, gifts, passInfo, arena] = await Promise.all([
       accounts.getProfile(db, uid), seasons.seasonOverview(db, uid), friends.listFriends(db, uid, lobby.isOnline, id => lobby.userMatch.has(id)), lobby.listInvites(uid),
       coll.listDecks(db, uid), seasons.unseenPayouts(db, uid), trade.listPortraits(db, uid), coll.getCollection(db, uid),
       progress.ensureRefCode(db, uid), progress.referralStats(db, uid), progress.botRewardsToday(db, uid),
-      missions.today(db, uid), missions.streakInfo(db, uid), shop.listGiftChests(db, uid), pass.info(db, uid),
+      missions.today(db, uid), missions.streakInfo(db, uid), shop.listGiftChests(db, uid), pass.info(db, uid), arenaSvc.info(db, uid),
     ]);
     // Piel «Capitán Fantasma»: se gana al llegar al rango y se queda para siempre.
     if (rankInfo(ov.me.points).index >= GHOST_RANK && !profile.owned.includes('px:piel:fantasma')) {
@@ -91,6 +93,7 @@ export function createApi(db, lobby) {
       inMatch: lobby.userMatch.get(uid) || null,
       daily: { missions: dailyMissions, streak },
       tide: currentTide(),
+      arena,
       pass: { level: passInfo.level, levels: passInfo.levels, xpInLevel: passInfo.xpInLevel, xpPerLevel: passInfo.xpPerLevel, claimable: passInfo.claimable },
       gifts,
     };
@@ -132,11 +135,17 @@ export function createApi(db, lobby) {
   }));
   r.post('/scrap', auth, wrap(async req => ({ ok: true, ...(await trade.scrap(db, req.user.id, req.body?.cardId, req.body?.n)) })));
   r.get('/trades', auth, wrap(async req => ({ ok: true, trades: await trade.listTrades(db, req.user.id) })));
+  r.get('/trades/fee', auth, wrap(async req => {
+    const o = await db.one('SELECT trophies FROM users WHERE username_lc = $1', [String(req.query.to || '').trim().toLowerCase()]);
+    if (!o) return { ok: true, fee: null };
+    const me = await db.one('SELECT trophies FROM users WHERE id = $1', [req.user.id]);
+    return { ok: true, fee: tradeFee(me.trophies, o.trophies), gap: Math.abs(me.trophies - o.trophies) };
+  }));
   r.post('/trades', auth, wrap(async req => {
     const t = await trade.propose(db, req.user.id, req.body?.to, req.body?.give, req.body?.want);
-    lobby.send(t.toId, 'notice', { text: `🔄 ${req.user.username} te propone un intercambio de cartas. Míralo en Colección → Intercambios.` });
+    lobby.send(t.toId, 'notice', { text: `🔄 ${req.user.username} te propone un intercambio de cartas${t.fee ? ` (peaje de ${t.fee} doblones cada uno por la diferencia de copas)` : ''}. Míralo en Colección → Intercambios.` });
     lobby.send(t.toId, 'trade:update', {});
-    return { ok: true, id: t.id };
+    return { ok: true, id: t.id, fee: t.fee };
   }));
   r.post('/trades/:id/:action', auth, wrap(async req => {
     const r2 = await trade.respond(db, req.user.id, Number(req.params.id), req.params.action);

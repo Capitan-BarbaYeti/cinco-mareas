@@ -576,6 +576,7 @@ export function renderMatch(root) {
         (a.level > b.level ? ` · ¡HAS SUBIDO A ${a.name.toUpperCase()}!` : a.level < b.level ? ` · has bajado a ${a.name}` : '') +
         (a.next ? ` · te faltan ${a.next.missing} para ${a.next.name}` : '');
     } else if (o.mode === 'private') rank = 'Partida privada: no cuenta para el rango competitivo.';
+    const trophyLine = rw && rw.trophies ? h('div.trophy-delta', `🏆 ${rw.trophies > 0 ? '+' : ''}${rw.trophies} copas` + (rw.trophiesTotal != null ? ` (${rw.trophiesTotal})` : '')) : null;
     const totalDmg = [0, 0], kills = [0, 0];
     for (const r of o.log) { totalDmg[0] += r.damageToHero[0]; totalDmg[1] += r.damageToHero[1]; kills[0] += r.kills[0]; kills[1] += r.kills[1]; }
     const me = o.you, op = 1 - o.you;
@@ -589,12 +590,12 @@ export function renderMatch(root) {
         o.mode === 'tournament' ? h('div.reward', h('div.big', '🏆 Partida de torneo'), h('div.small.muted', `«${o.meta?.tournamentName || 'Torneo'}»: el resultado ya cuenta en el cuadro. Las partidas de torneo no dan doblones ni puntos de rango; el premio se reparte al final.`)) :
         o.mode === 'bot' && store.offline ? h('div.reward', h('div.big', 'Partida de prueba'), h('div.small.muted', 'Las partidas de prueba del panel no dan doblones.')) :
         o.mode === 'bot' && rw ? h('div.reward', h('div.big', rw.coins > 0 ? `+${rw.coins} ● doblones` : 'Sin doblones'), h('div.small.muted', rw.formula),
-          rw.remainingToday != null && !rw.limitReached ? h('div.small', `Victorias con premio que te quedan hoy: ${rw.remainingToday}`) : null) :
+          rw.remainingToday != null && !rw.limitReached ? h('div.small', `Victorias con premio que te quedan hoy: ${rw.remainingToday}`) : null, trophyLine) :
         rw ? h('div.reward',
           h('div.big', `+${rw.coins} ● doblones`),
           h('div.small.muted', 'Cálculo: ', rw.formula),
           rw.multipliers.length ? h('div.small', 'Multiplicadores aplicados: ', rw.multipliers.map(m => `${m.name} x${m.value}`).join(', ')) : h('div.small.muted', 'Sin multiplicadores activos.'),
-          rank ? h('div.small', rank) : null) : h('div.warn', 'No se pudo registrar la recompensa. Si el problema sigue, avísanos.'),
+          rank ? h('div.small', rank) : null, trophyLine) : h('div.warn', 'No se pudo registrar la recompensa. Si el problema sigue, avísanos.'),
         h('div.row.wrap.center',
           h('a.btn', { href: '#/inicio' }, 'Volver al menú'),
           o.mode === 'tournament'

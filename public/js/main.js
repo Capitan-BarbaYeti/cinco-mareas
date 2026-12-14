@@ -16,6 +16,7 @@ import { renderSeason } from './views/season.js';
 import { renderTournaments } from './views/tournaments.js';
 import { renderPirate } from './views/pirate.js';
 import { renderSpectate } from './views/spectate.js';
+import { renderArenas, arenaUpModal } from './views/arenas.js';
 import { helpButton, maybeAutoHelp } from './help.js';
 import { sfx, SFX } from './sfx.js';
 import { renderFriends } from './views/friends.js';
@@ -37,6 +38,7 @@ const ROUTES = {
   mensajes: { label: 'Mensajes', icon: 'parrot', render: renderMessages },
   pirata: { label: 'Mi pirata', icon: 'skull', render: renderPirate, hidden: true },
   ver: { label: 'En directo', icon: 'skull', render: renderSpectate, hidden: true },
+  arenas: { label: 'Arenas', icon: 'anchor', render: renderArenas, hidden: true },
   admin: { label: 'Admin', icon: 'compass', render: renderAdmin, adminOnly: true },
 };
 
@@ -49,6 +51,8 @@ function buildShell() {
   const conn = h('span.conn.off', { title: 'Conexión en tiempo real' });
   const avatarBox = h('span');
   const rankBox = h('a.rank-badge', { href: '#/temporada', title: 'Tu rango competitivo' });
+  const trophyBox = h('a.trophy-pill', { href: '#/arenas', title: 'Copas y arena' });
+  on('arena:up', d => arenaUpModal(d));
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
     Object.entries(ROUTES).filter(([, r]) => !r.hidden).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
@@ -56,7 +60,7 @@ function buildShell() {
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio', 'aria-label': 'Cinco Mareas: inicio' }, h('img.brand-logo', { src: '/img/logo-520.webp', alt: 'Cinco Mareas' })),
     nav,
-    h('div.topinfo', conn, online, rankBox, musicButton(h),
+    h('div.topinfo', conn, online, rankBox, trophyBox, musicButton(h),
       h('span.coinbox', { title: 'Doblones' }, h('span.coin-ico', '●'), coins),
       h('button.profile-btn', { onclick: openProfile, 'aria-label': 'Perfil' }, avatarBox, nameBox)));
   const main = h('main.view', { id: 'view', tabindex: '-1' });
@@ -80,6 +84,7 @@ function buildShell() {
     coins.textContent = store.me.profile.coins;
     clear(avatarBox).append(avatarEl(store.me.profile.avatar, 32, store.me.profile.look));
     nameBox.textContent = store.me.profile.username;
+    if (store.me.arena) { clear(trophyBox).append(h('span', '🏆'), h('b', String(store.me.arena.trophies))); trophyBox.title = `Arena ${store.me.arena.arena}: ${store.me.arena.name} · ${store.me.arena.trophies} copas`; }
     const rk = store.me.rank;
     if (rk) {
       clear(rankBox).append(rankEmblem(rk.level, rk.color), h('span.rank-txt', h('b', rk.name), h('span.rank-bar', h('span', { style: { width: Math.round(rk.progress * 100) + '%', background: rk.color } }))));

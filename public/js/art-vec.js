@@ -698,6 +698,54 @@ const ART3 = {
 };
 Object.assign(ART, ART3);
 
+// ---- Arenas ----
+const ARENA_ART = {
+  arena_1: { scene: 'dusk', draw: () => `<path d="M0 92 h120 v28 H0z" fill="#1a3a4a" opacity=".6"/>
+    <path d="M10 84 L120 84 L120 90 L10 90Z" fill="#6a4426" ${st(1.8)}/>${[16, 36, 56, 76, 96, 116].map(x => `<path d="M${x} 90 v26" stroke="#4a2e18" stroke-width="5"/>`).join('')}
+    <path d="M30 76 h10 v8 h-10z" fill="#3a2414" ${st(1.4)}/><path d="M28 74 h14" ${st(3)}/><path d="M40 78 Q56 74 66 84" stroke="#c8b890" stroke-width="2" fill="none"/>
+    <path d="M60 100 Q74 112 96 100 L92 96 L64 96Z" fill="#8a5a32" ${st(1.8)}/><path d="M78 96 V70" stroke="#4a2e18" stroke-width="2.4"/><path d="M78 72 L94 88 L78 88Z" fill="#e8dcc0" ${st(1.2)}/>
+    <path d="M100 74 h8 v10 h-8z M98 72 h12" fill="#6a4a2a" ${st(1.2)}/>` },
+  arena_2: { scene: 'ember', draw: () => `<path d="M14 118 V58 L60 30 L106 58 V118Z" fill="#5a3a22" ${st(2.2)}/><path d="M60 30 L106 58 V118 H84 V58Z" fill="#3e2616"/>
+    <path d="M8 60 L60 26 L112 60" fill="none" stroke="#2a1a10" stroke-width="7" stroke-linecap="round"/>
+    <rect x="24" y="70" width="16" height="14" fill="#ffcf6a" ${st(1.6)}/><rect x="80" y="70" width="16" height="14" fill="#ffb84a" ${st(1.6)}/><path d="M32 70 v14 M24 77 h16 M88 70 v14 M80 77 h16" stroke="#6a3a1a" stroke-width="1.4"/>
+    <path d="M50 118 V92 Q60 84 70 92 V118Z" fill="#3a2414" ${st(1.8)}/>
+    <path d="M60 44 v8" stroke="${INK}" stroke-width="1.4"/><rect x="48" y="52" width="24" height="14" rx="2" fill="#c8a060" ${st(1.4)}/><path d="M55 55 h8 v7 h-8z M63 57 q3 0 3 2.5 q0 2.5 -3 2.5" fill="#f4e4b0" stroke="${INK}" stroke-width="1"/>
+    <circle cx="66" cy="48" r="3" fill="#2a7a3a" ${st(1)}/><path d="M68 47 l3 -1" stroke="#e8c84a" stroke-width="1.4"/>` },
+  arena_3: { scene: 'dusk', draw: () => `<path d="M0 96 Q60 84 120 96 V120 H0Z" fill="#e2c88a" ${st(1.4)}/><path d="M0 104 Q30 98 60 104 T120 102" stroke="#fff" stroke-width="2" fill="none" opacity=".6"/>
+    <path d="M26 98 Q22 60 32 36" fill="none" stroke="#6a4426" stroke-width="5"/><path d="M32 36 Q14 30 4 40 Q18 34 30 40 Q20 26 34 22 Q34 32 34 38 Q46 26 58 34 Q44 34 36 40 Q52 42 54 54 Q42 44 34 42Z" fill="#3a7a3a" ${st(1.4)}/>
+    <path d="M70 100 L76 70 L104 78 L110 104Z" fill="#5a3a22" ${st(1.8)}/><path d="M84 74 L90 50 M90 50 L100 56" stroke="#3a2414" stroke-width="3"/><path d="M90 52 L100 58 L98 66 L90 62Z" fill="#c8b890" ${st(1)} opacity=".8"/><path d="M76 84 h28 M74 92 h32" stroke="#3a2414" stroke-width="1.4"/>` },
+  arena_4: { scene: 'night', draw: () => `<path d="M0 120 V40 Q20 10 60 12 Q100 10 120 40 V120 H96 V74 Q60 44 24 74 V120Z" fill="#2a2a30" ${st(2.2)}/><path d="M24 74 Q60 44 96 74" fill="none" stroke="#141418" stroke-width="3"/>
+    <path d="M30 104 h22 v14 h-22z M34 92 h16 v12 h-16z" fill="#6a4a2a" ${st(1.4)}/><path d="M30 111 h22 M34 98 h16" stroke="#3a2414" stroke-width="1"/>
+    <path d="M78 96 v20" stroke="#4a2e18" stroke-width="2.4"/><path d="M72 86 h12 v12 h-12z" fill="#ffcf6a" ${st(1.4)}/><circle cx="78" cy="92" r="16" fill="#ffcf6a" opacity=".18"/>
+    <path d="M60 104 Q64 96 70 104 Q74 112 66 116 Q58 116 60 104Z" fill="#3a3a6a" ${st(1)}/>` },
+  arena_5: { scene: 'blood', draw: () => `<path d="M0 120 V64 h14 v-8 h12 v8 h14 v-8 h12 v8 h16 v-8 h12 v8 h14 v-8 h12 v8 h14 V120Z" fill="#6a6258" ${st(2)}/>
+    <path d="M0 80 h120 M0 96 h120 M20 64 v16 M50 80 v16 M86 64 v16 M30 96 v24 M70 96 v24 M104 80 v16" stroke="#4a443c" stroke-width="1.4"/>
+    ${[24, 60, 96].map(x => `<path d="M${x - 8} 74 h16 v8 h-16z" fill="#2a2a28" ${st(1.4)}/><circle cx="${x}" cy="78" r="2.5" fill="${INK}"/>`).join('')}
+    <path d="M60 56 V20" stroke="#4a2e18" stroke-width="2.4"/><path d="M60 22 h24 l-6 7 l6 7 h-24z" fill="#8e1d16" ${st(1.4)}/><path d="M66 26 l4 4 l4 -4" stroke="#e3d4ae" stroke-width="1.4" fill="none"/>
+    <path d="M100 44 q6 -8 2 -14 M16 40 q-4 -6 2 -12" stroke="#9a9a90" stroke-width="3" fill="none" opacity=".5"/>` },
+  arena_6: { scene: 'deep', draw: () => `<path d="M0 104 Q30 96 60 104 T120 104 V120 H0Z" fill="#1a4a5a" opacity=".7"/>
+    ${[[14, 120, '#e87a6a'], [32, 120, '#d85a8a'], [100, 120, '#e8a04a'], [86, 120, '#c84a6a']].map(([x, y, c]) => `<path d="M${x} ${y} q-6 -16 0 -26 q4 10 2 14 q6 -14 10 -6 q-6 8 -4 18z" fill="${c}" ${st(1.4)}/>`).join('')}
+    <path d="M40 104 Q44 76 60 72 Q80 72 84 104Z" fill="#5a5a5a" ${st(2)}/>
+    <path d="M60 72 Q58 60 64 56 Q72 54 72 64 Q72 70 66 74Z" fill="#a8d0b8" ${st(1.4)}/><path d="M56 70 Q48 64 52 54 Q62 48 70 52" fill="#2a6a7a" ${st(1.4)}/>
+    <path d="M70 74 Q86 78 92 92 Q96 86 100 92 Q96 96 92 94 Q84 88 74 84Z" fill="#3aa08a" ${st(1.4)}/>` },
+  arena_7: { scene: 'fog', draw: () => `<g opacity=".7"><path d="M12 92 L108 92 L98 108 L22 108Z" fill="#3a4a44" ${st(1.6)}/><path d="M40 92 V30 M76 92 V38" stroke="#2a3a34" stroke-width="3"/>
+    <path d="M42 34 Q60 40 42 70 Z M42 34 Q30 52 42 70Z" fill="#a8c0b0" opacity=".6"/><path d="M78 42 Q94 50 78 78Z" fill="#a8c0b0" opacity=".5"/><path d="M40 30 h-14 l6 -6z" fill="#2a3a34"/></g>
+    <circle cx="96" cy="26" r="10" fill="#d8f0e4" opacity=".5"/><path d="M0 100 Q30 92 60 100 T120 98 V120 H0Z" fill="#c8d8d0" opacity=".35"/><path d="M0 84 Q40 76 80 86 T120 80" stroke="#e0ece6" stroke-width="6" fill="none" opacity=".35"/>` },
+  arena_8: { scene: 'storm', draw: () => `<path d="M0 104 Q30 92 60 104 T120 100 V120 H0Z" fill="#1a2a3a"/>
+    <path d="M70 108 L76 44 L92 44 L98 108Z" fill="#e8e4d8" ${st(2)}/><path d="M72 64 h24 M71 82 h26 M70 98 h28" stroke="#b03a2a" stroke-width="6"/>
+    <path d="M72 44 h24 v-12 h-24z" fill="#2a2a2a" ${st(1.6)}/><circle cx="84" cy="38" r="5" fill="#ffe08a"/><path d="M84 38 L4 20 L4 44Z" fill="#ffe08a" opacity=".22"/>
+    <path d="M70 26 L76 26 L84 22" stroke="${INK}" stroke-width="2"/><path d="M30 0 L22 26 L30 26 L20 50 L38 20 L30 20 L36 0Z" fill="#fff6a0" ${st(1)}/>` },
+  arena_9: { scene: 'deep', draw: () => `<path d="M0 90 Q30 82 60 90 T120 88 V120 H0Z" fill="#0e2a34" opacity=".8"/>
+    ${[[18, 1], [48, -1], [82, 1], [104, -1]].map(([x, d]) => `<path d="M${x} 120 Q${x - 10 * d} 90 ${x + 4 * d} 70 Q${x + 16 * d} 52 ${x + 6 * d} 36 Q${x - 2 * d} 30 ${x + 2 * d} 26" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M${x} 120 Q${x - 10 * d} 90 ${x + 4 * d} 70 Q${x + 16 * d} 52 ${x + 6 * d} 36 Q${x - 2 * d} 30 ${x + 2 * d} 26" fill="none" stroke="#6a3446" stroke-width="7" stroke-linecap="round"/>${[0, 1, 2].map(k => `<circle cx="${x + (k - 1) * 2 * d + 2 * d}" cy="${92 - k * 18}" r="1.6" fill="#c49aa0"/>`).join('')}`).join('')}
+    <circle cx="60" cy="100" r="9" fill="#d6b04a" opacity=".8"/><circle cx="60" cy="100" r="3.5" fill="${INK}"/>` },
+  arena_10: { scene: 'night', draw: () => `<path d="M0 100 Q60 90 120 100 V120 H0Z" fill="#e8f2f8" ${st(1.4)}/>
+    <path d="M34 104 V54 Q34 36 46 34 L46 22 L54 30 L60 16 L66 30 L74 22 L74 34 Q86 36 86 54 V104Z" fill="#bfe0ef" ${st(2.2)}/><path d="M42 104 V62 h36 V104" fill="#8ac0d8" ${st(1.6)}/>
+    <path d="M44 70 Q60 76 76 70 L74 80 Q60 86 46 80Z" fill="#f4f8fb" ${st(1.4)}/><path d="M48 80 Q50 96 56 100 Q60 92 64 100 Q70 96 72 80" fill="#f4f8fb" ${st(1.4)}/>
+    <path d="M48 26 L52 14 L56 22 L60 8 L64 22 L68 14 L72 26Z" fill="${P.gold}" ${st(1.4)}/><circle cx="60" cy="18" r="2" fill="#6ab0ff"/>
+    ${[[14, 30], [104, 24], [20, 70], [100, 66], [60, 50]].map(([x, y]) => `<path d="M${x} ${y - 5} V${y + 5} M${x - 4} ${y - 2.5} L${x + 4} ${y + 2.5} M${x + 4} ${y - 2.5} L${x - 4} ${y + 2.5}" stroke="#fff" stroke-width="1.4"/>`).join('')}` },
+};
+Object.assign(ART, ARENA_ART);
+
 export function vecSvg(key, { bg = true, size = 256 } = {}) {
   n++;
   const id = 'v' + n;

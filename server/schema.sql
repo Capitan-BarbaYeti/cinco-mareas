@@ -331,3 +331,8 @@ CREATE TABLE IF NOT EXISTS season_pass (
   premium   BOOLEAN NOT NULL DEFAULT false,
   PRIMARY KEY (user_id, season_id)
 );
+
+-- Arenas: copas permanentes y la arena más alta alcanzada (no se baja de ella)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS trophies INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS arena INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE trades ADD COLUMN IF NOT EXISTS fee INTEGER NOT NULL DEFAULT 0;

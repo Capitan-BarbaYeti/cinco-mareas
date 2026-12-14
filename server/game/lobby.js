@@ -3,6 +3,8 @@
 // invitaciones y partidas. Todo validado aquí, en el servidor.
 // ============================================================
 import * as missions from '../services/missions.js';
+import * as arenas from '../services/arenas.js';
+import { TROPHIES } from '../../shared/arenas.js';
 import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { Match } from './match.js';
@@ -409,8 +411,11 @@ export class Lobby {
           const rw = await recordBotMatch(this.db, { id: m.id, userId, crewId, result, reason: m.reason, rounds: m.rounds });
           missions.track(this.db, this, userId, { mode: 'bot', won: result === 'win', crewId, stats: m.stats?.[0], rounds: m.rounds }).catch(e => console.error('[misiones]', e));
           this.payReferral(userId);
+          // Copas: contra bots solo suma un poco y solo al ganar (y con 2 rondas o más).
+          const tr = result === 'win' && m.rounds >= 2 ? await arenas.addTrophies(this.db, this, userId, TROPHIES.bot(CREW_BY_ID[crewId]?.stars), 'bot').catch(() => null) : null;
           return { [userId]: { result, granted: rw.coins > 0, coins: rw.totalCoins,
-            reward: { coins: rw.coins, formula: rw.formula, multipliers: rw.multipliers || [], rankPoints: 0, limitReached: rw.limitReached, remainingToday: rw.remainingToday } } };
+            reward: { coins: rw.coins, formula: rw.formula, multipliers: rw.multipliers || [], rankPoints: 0, limitReached: rw.limitReached, remainingToday: rw.remainingToday,
+              trophies: tr?.delta || 0, trophiesTotal: tr?.trophies ?? null, newArenas: tr?.rewards || [] } } };
         },
         onClosed: (m) => {
           if (this.userMatch.get(userId) === m.id) this.userMatch.delete(userId);
@@ -446,6 +451,12 @@ export class Lobby {
           const r = await recordMatchEnd(this.db, m);
           if (mode === 'public') for (const u of m.userIds) this.payReferral(u);
           m.userIds.forEach((u, i) => missions.track(this.db, this, u, { mode, won: m.winner === i, stats: m.stats?.[i], rounds: m.rounds }).catch(e => console.error('[misiones]', e)));
+          // Copas: las públicas son las que más suman (y restan al perder).
+          if (mode === 'public') for (const [i, u] of m.userIds.entries()) {
+            const key = m.winner == null ? 'draw' : m.winner === i ? 'win' : 'loss';
+            const tr = await arenas.addTrophies(this.db, this, u, TROPHIES.public[key], 'public').catch(() => null);
+            if (r?.[u]?.reward) Object.assign(r[u].reward, { trophies: tr?.delta || 0, trophiesTotal: tr?.trophies ?? null, newArenas: tr?.rewards || [] });
+          }
           return r;
         }),
         onClosed: (m) => {

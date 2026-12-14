@@ -221,6 +221,14 @@ export async function renderAdmin(root) {
           h('button.btn.small.danger', { onclick: e => busy(e.target, async () => { await api(`/admin/users/${id}/coins`, { method: 'POST', body: { amount: -Number(coinsIn.value) } }); toast('Doblones quitados.'); refresh(); }) }, 'Quitar')),
 
         (() => {
+          const tv = num(u.trophies || 0, '6rem', { min: 0, max: 100000 });
+          return h('div', h('h3', `🏆 Copas (arena ${u.arena || 1})`),
+            h('div.row.wrap', tv,
+              h('button.btn.small', { onclick: e => busy(e.target, async () => { const r = await api(`/admin/users/${id}/trophies`, { method: 'POST', body: { value: Number(tv.value) } }); toast(`Copas: ${r.trophies} · arena ${r.arena}`); }) }, 'Poner copas'),
+              h('button.btn.small.danger', { onclick: async e => { if (!(await confirmBox('Reiniciar arenas', `¿Volver a ${u.username} a la arena 1 con ${tv.value} copas? Si vuelve a subir, recibirá otra vez los premios de cada arena.`, 'Reiniciar'))) return; busy(e.target, async () => { const r = await api(`/admin/users/${id}/trophies`, { method: 'POST', body: { value: Number(tv.value), resetArena: true } }); toast(`Copas: ${r.trophies} · arena ${r.arena}`); }); } }, 'Reiniciar arena')),
+            h('p.small.muted', 'Subir copas da los premios de las arenas nuevas. No se puede bajar de la arena alcanzada salvo con «Reiniciar arena».'));
+        })(),
+        (() => {
           const sel = chestSel(), n = num(1, '4.5rem', { min: 1, max: 20 }), note = h('input', { placeholder: 'Mensaje (opcional)', maxlength: 100 });
           return h('div', h('h3', '🎁 Regalar cofres'),
             h('div.row.wrap', sel, n, note,

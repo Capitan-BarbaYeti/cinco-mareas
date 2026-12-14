@@ -3,6 +3,7 @@ import { GAME_CONFIG } from '../../shared/config.js';
 import { CARDS, CARD_BY_ID, HEROES, COSMETICS, RARITIES } from '../../shared/cards.js';
 import { HttpError } from '../errors.js';
 import { PIRATE_CATS, pirateItem, pirateItemKey } from '../../shared/pirate.js';
+import { CARD_ARENA, CHEST_ARENA, ARENAS } from '../../shared/arenas.js';
 
 // Catálogo de la tienda generado a partir de la configuración.
 export function shopCatalog(owned = []) {
@@ -10,7 +11,7 @@ export function shopCatalog(owned = []) {
   const eco = GAME_CONFIG.economy;
   return {
     chests: eco.chests.map(c => ({ id: c.id, name: c.name, price: c.price, size: c.size, odds: c.odds, guarantee: c.guarantee || null, pool: c.pool || null, refundChance: c.refundChance || 0 })),
-    maxChestsAtOnce: eco.maxChestsAtOnce || 10,
+    maxChestsAtOnce: eco.maxChestsAtOnce || 10, chestArena: CHEST_ARENA,
     cards: eco.shopCards.map(id => CARD_BY_ID[id]).filter(Boolean).map(c => ({ id: c.id, price: eco.cardPrice[c.rarity] })),
     cosmetics: COSMETICS.filter(c => !c.free && !c.pass).map(c => ({ id: c.id, price: c.price, owned: ownedSet.has(c.id) })),
   };
@@ -24,6 +25,7 @@ function rollRarity(odds) {
 }
 function cardOf(rar, only) {
   let pool = CARDS.filter(c => c.rarity === rar && (!only || only.includes(c.id)));
+  if (!only?.length) only = null;
   if (!pool.length && only) { // sin cartas de esa rareza en el cofre: la más cercana que haya
     const want = RARITIES.indexOf(rar);
     const avail = [...new Set(CARDS.filter(c => only.includes(c.id)).map(c => c.rarity))].sort((a, b) => Math.abs(RARITIES.indexOf(a) - want) - Math.abs(RARITIES.indexOf(b) - want));
@@ -33,7 +35,7 @@ function cardOf(rar, only) {
 }
 // Tira las cartas de un cofre. Si tiene garantía y no ha salido nada de esa
 // rareza o mejor, la carta más baja se cambia por una de la rareza garantizada.
-export function rollChest(chest) {
+export function rollChest(chest, arena = null) {
   const rars = Array.from({ length: chest.size }, () => rollRarity(chest.odds));
   if (chest.guarantee) {
     const g = RARITIES.indexOf(chest.guarantee);
@@ -43,7 +45,10 @@ export function rollChest(chest) {
       rars[low] = chest.guarantee;
     }
   }
-  return rars.map(r => cardOf(r, chest.pool));
+  // Solo cartas de la arena del jugador o anteriores (si se indica arena).
+  let only = chest.pool || null;
+  if (arena) { const base = only || CARDS.map(c => c.id); only = base.filter(id => (CARD_ARENA[id] || 1) <= arena); if (!only.length) only = base; }
+  return rars.map(r => cardOf(r, only));
 }
 
 async function spend(t, userId, price, reason, detail) {
@@ -77,8 +82,10 @@ export async function buy(db, userId, kind, itemId, count = 1) {
     if (kind === 'pack' || kind === 'chest') {
       const chest = eco.chests.find(c => c.id === itemId);
       if (!chest) throw new HttpError(400, 'Cofre inexistente.');
+      const arena = (await t.one('SELECT arena FROM users WHERE id = $1', [userId])).arena;
+      if ((CHEST_ARENA[chest.id] || 1) > arena) throw new HttpError(403, `Este cofre se desbloquea en la arena ${CHEST_ARENA[chest.id]} (${ARENAS[CHEST_ARENA[chest.id] - 1].name}).`);
       const n = Math.max(1, Math.min(eco.maxChestsAtOnce || 10, Math.trunc(Number(count) || 1)));
-      const opened = Array.from({ length: n }, () => ({ chest: chest.id, granted: rollChest(chest).map(c => c.id),
+      const opened = Array.from({ length: n }, () => ({ chest: chest.id, granted: rollChest(chest, arena).map(c => c.id),
         refund: chest.refundChance && randomInt(0, 1_000_000) < chest.refundChance * 1_000_000 ? chest.price : 0 }));
       const granted = opened.flatMap(o => o.granted);
       let coins = await spend(t, userId, chest.price * n, 'compra_cofre', { chest: chest.id, n, granted });
@@ -121,7 +128,8 @@ export async function completeTutorial(db, userId) {
     const u = await t.one('UPDATE users SET tutorial_done_at = now() WHERE id = $1 AND tutorial_done_at IS NULL RETURNING id', [userId]);
     if (!u) return { granted: null, already: true };
     const chest = GAME_CONFIG.economy.chests.find(c => c.id === 'chest_naufrago');
-    const granted = rollChest(chest).map(c => c.id);
+    const arena = (await t.one('SELECT arena FROM users WHERE id = $1', [userId])).arena;
+    const granted = rollChest(chest, arena).map(c => c.id);
     for (const id of granted) await addCard(t, userId, id);
     await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, 0, 'tutorial_cofre', $2)`, [userId, JSON.stringify({ chest: chest.id, granted })]);
     return { granted, chest: chest.id };
@@ -151,10 +159,11 @@ export async function openGiftChests(db, userId, { ids, chestId } = {}) {
       [userId, Array.isArray(ids) ? ids.map(Number).filter(Number.isInteger) : null, chestId || null]);
     if (!rows.length) throw new HttpError(404, 'No tienes ese cofre por abrir.');
     const opened = [];
+    const arena = (await t.one('SELECT arena FROM users WHERE id = $1', [userId])).arena;
     for (const r of rows) {
       const chest = GAME_CONFIG.economy.chests.find(c => c.id === r.chest_id);
       if (!chest) continue;
-      const granted = rollChest(chest).map(c => c.id);
+      const granted = rollChest(chest, arena).map(c => c.id);
       for (const id of granted) await addCard(t, userId, id);
       await t.query('UPDATE gift_chests SET opened_at = now() WHERE id = $1', [r.id]);
       await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, 0, 'cofre_regalo', $2)`, [userId, JSON.stringify({ chest: chest.id, granted })]);

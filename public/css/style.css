@@ -1120,3 +1120,31 @@ body.in-match .help-btn { display: none; }
 .pass-lv .rlabel { font-size: .78rem; min-height: 2.2em; }
 .pass-lv.exclusive::after { content: 'EXCLUSIVO'; position: absolute; top: -8px; font-size: .6rem; font-weight: 900; background: #1e8a9a; color: #fff; padding: .05rem .35rem; border-radius: 4px; }
 .pass-mini { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .45rem .6rem; border-radius: 10px; background: rgba(0,0,0,.22); border: 1px solid var(--gold); color: var(--text); text-decoration: none; margin-bottom: .5rem; }
+
+/* ---------- Arenas ---------- */
+.trophy-pill { display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem; border-radius: 999px; background: rgba(0,0,0,.35); border: 1px solid var(--gold); color: var(--gold); text-decoration: none; font-weight: 700; }
+.arena-art { position: relative; width: 120px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 2px solid #2a1a10; box-shadow: 0 4px 12px rgba(0,0,0,.5); flex: none; }
+.arena-art img { width: 100%; height: 100%; display: block; }
+.arena-art.big { width: 180px; }
+.arena-num { position: absolute; left: 6px; top: 4px; font: 900 1.4rem/1 var(--title); color: #fff; text-shadow: 0 2px 6px #000; }
+.arena-now { display: grid; grid-template-columns: auto 1fr; gap: 1.2rem; align-items: center; }
+.trophies-big { font: 800 1.6rem/1.1 var(--title); color: var(--gold); margin: .2rem 0; }
+.arena-rules ul { margin: .4rem 0; padding-left: 1.2rem; } .arena-rules summary { cursor: pointer; color: var(--gold); }
+.arena-road { display: grid; gap: .8rem; margin-top: 1rem; }
+.arena-step { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: start; }
+.arena-step.current { border: 2px solid var(--gold); box-shadow: 0 0 18px rgba(212,160,40,.35); }
+.arena-step.locked .arena-art { filter: grayscale(.6) brightness(.7); }
+.arena-step.done { opacity: .85; }
+.arena-cards { display: flex; flex-wrap: wrap; gap: .35rem; }
+.arena-cards .card { width: 78px; }
+.arena-card:not(.have) .card { filter: grayscale(.7) brightness(.75); }
+.arena-home { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; color: var(--text); text-decoration: none; border: 2px solid var(--gold); }
+.arena-home .arena-art { width: 100px; }
+.arena-home h2 { margin: .1rem 0; }
+.trophy-delta { font-weight: 800; color: var(--gold); margin-top: .3rem; font-size: 1.1rem; }
+.arena-up { display: grid; justify-items: center; gap: .4rem; text-align: center; }
+@media (max-width: 760px) {
+  .arena-now, .arena-step { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .arena-art.big { width: 150px; } .arena-cards { justify-content: center; } .arena-cards .card { width: 66px; }
+  .trophy-pill { padding: .1rem .4rem; font-size: .85rem; }
+}
