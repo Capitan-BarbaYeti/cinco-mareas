@@ -70,11 +70,11 @@ export async function activateDeck(db, userId, deckId) {
 
 // Lo usa el servidor de partidas: mazo activo totalmente validado contra la colección.
 export async function getPlayableDeck(db, userId) {
-  const u = await db.one('SELECT active_deck_id, hero_id, username, avatar, card_back FROM users WHERE id = $1', [userId]);
+  const u = await db.one('SELECT active_deck_id, hero_id, username, avatar, card_back, look FROM users WHERE id = $1', [userId]);
   if (!u?.active_deck_id) return { ok: false, error: 'No tienes un mazo activo.' };
   const d = await db.one('SELECT cards FROM decks WHERE id = $1 AND user_id = $2', [u.active_deck_id, userId]);
   if (!d) return { ok: false, error: 'No tienes un mazo activo.' };
   const v = validateDeck(d.cards, await getCollection(db, userId));
   if (!v.ok) return { ok: false, error: 'Tu mazo activo no es válido: ' + v.errors.join(' ') };
-  return { ok: true, cards: d.cards, heroId: u.hero_id, username: u.username, avatar: u.avatar, cardBack: u.card_back };
+  return { ok: true, cards: d.cards, heroId: u.hero_id, look: u.look, username: u.username, avatar: u.avatar, cardBack: u.card_back };
 }

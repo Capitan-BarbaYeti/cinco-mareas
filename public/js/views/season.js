@@ -6,8 +6,7 @@ const RESULT = { win: 'Victoria', loss: 'Derrota', draw: 'Empate' };
 const REASON = { ko: 'KO', double_ko: 'Doble KO', max_rounds: 'Límite de rondas', abandon: 'Abandono', surrender: 'Rendición' };
 
 export async function renderSeason(root) {
-  const data = await api('/season');
-  const hist = (await api('/matches')).matches;
+  const [data, { matches: hist }] = await Promise.all([api('/season'), api('/matches')]);
   const { season, me, tiers, leaderboard, events } = data;
   const maxPts = tiers[tiers.length - 1].points;
   const pct = Math.min(100, (me.points / maxPts) * 100);
@@ -57,6 +56,6 @@ export async function renderSeason(root) {
       h('section.panel', h('h2', 'Últimas partidas'),
         hist.length ? h('ul.history', hist.map(m => h('li.' + m.result,
           h('b', RESULT[m.result]), h('span', ` contra ${m.opponent}`),
-          h('span.muted.small', ` · ${REASON[m.reason] || m.reason} · ${m.rounds} rondas · ${HERO_BY_ID[m.myHero]?.name || ''}`),
+          h('span.muted.small', ` · ${REASON[m.reason] || m.reason} · ${m.rounds} rondas`),
           h('span.coins-won', m.coins ? `+${m.coins} ●` : '')))) : h('p.muted', 'Todavía no has jugado ninguna partida.')))));
 }

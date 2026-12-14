@@ -367,7 +367,7 @@ export class Lobby {
     if (this.userRoom.has(userId)) return { ok: false, error: 'Sal de la sala privada para luchar contra bots.' };
     const d = await getPlayableDeck(this.db, userId);
     const deck = d.ok ? d.cards : STARTER_DECK;
-    const u = d.ok ? d : await this.db.one('SELECT username, avatar, hero_id AS "heroId", card_back AS "cardBack" FROM users WHERE id = $1', [userId]);
+    const u = d.ok ? d : await this.db.one('SELECT username, avatar, hero_id AS "heroId", look, card_back AS "cardBack" FROM users WHERE id = $1', [userId]);
     const BOT = 'bot';
     const lines = ['¡Ja! Habla todo lo que quieras, grumete.', 'Te voy a usar de ancla.', 'Mi loro pelea mejor que tú.', '¿Eso es todo? Mi abuela abordaba más fuerte.',
       'Calla y pelea.', 'Ron para mí, tablón para ti.', 'Bonitas palabras para alguien que va a acabar en el fondo del mar.', 'Arrr…'];
@@ -376,8 +376,8 @@ export class Lobby {
     match = new Match({
       mode: 'bot', cfg: this.cfg, meta: { crewId },
       players: [
-        { userId, username: u.username, avatar: u.avatar, heroId: u.heroId, cardBack: u.cardBack, deck },
-        { userId: BOT, username: crew.captain, avatar: 'skull', heroId: crew.heroId, cardBack: 'back_abyss', deck: crew.deck, hp: crew.hp },
+        { userId, username: u.username, avatar: u.avatar, heroId: u.heroId, look: u.look, cardBack: u.cardBack, deck },
+        { userId: BOT, username: crew.captain, avatar: 'skull', heroId: crew.heroId, look: crew.look, cardBack: 'back_abyss', deck: crew.deck, hp: crew.hp },
       ],
       hooks: {
         send: (to, ev, payload) => {
@@ -433,7 +433,7 @@ export class Lobby {
     const match = new Match({
       mode, cfg: this.cfg, meta: opts.meta || null,
       players: userIds.map((u, i) => ({ userId: u, username: decks[i].username, avatar: decks[i].avatar,
-        heroId: decks[i].heroId, cardBack: decks[i].cardBack, deck: decks[i].cards })),
+        heroId: decks[i].heroId, look: decks[i].look, cardBack: decks[i].cardBack, deck: decks[i].cards })),
       hooks: {
         send: (u, ev, p) => this.send(u, ev, p),
         onEnd: opts.onEnd || (async (m) => {

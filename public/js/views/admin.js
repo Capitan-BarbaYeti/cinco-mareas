@@ -1,5 +1,6 @@
 // Panel de administrador y herramientas de desarrollador (solo cuentas administradoras).
 import { store, h, clear, api, toast, busy, confirmBox, timeLeft, avatarEl, modal } from '../core.js';
+import { PIRATE_CATS } from '/shared/pirate.js';
 import { CARDS, CARD_BY_ID, HEROES, COSMETICS, RARITY_LABEL, abilityText } from '/shared/cards.js';
 import { resolveCombat } from '/shared/combat.js';
 import { validateFormation } from '/shared/formation.js';
@@ -160,7 +161,7 @@ export async function renderAdmin(root) {
       const coinsIn = num(100, '7rem');
       const cardSel = h('select', CARDS.map(c => h('option', { value: c.id }, `${c.name} (${RARITY_LABEL[c.rarity]})`)));
       const cardN = num(1, '4.5rem', { min: 1, max: 99 });
-      const items = [...HEROES.filter(x => !x.free).map(x => ({ id: x.id, name: 'Héroe: ' + x.name })), ...COSMETICS.filter(x => !x.free).map(x => ({ id: x.id, name: 'Cosmético: ' + x.name }))];
+      const items = [...PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null).map(i => ({ id: `px:${c.id}:${i.id}`, name: `Pirata · ${c.label}: ${i.name}` }))), ...COSMETICS.filter(x => !x.free).map(x => ({ id: x.id, name: 'Cosmético: ' + x.name }))];
       const susDays = num(1, '5rem', { min: 0.04, step: 0.5 });
       const susReason = h('input', { placeholder: 'Motivo (lo verá el jugador)', maxlength: 200 });
       const newName = h('input', { value: u.username, maxlength: 16, style: { width: '10rem' } });

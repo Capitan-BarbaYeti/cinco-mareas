@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../../shared/config.js';
+import { normalizeLook, canUse, PIRATE_CATS, pirateItem } from '../../shared/pirate.js';
 import { STARTER_COLLECTION, STARTER_DECK, HEROES, COSMETICS, HERO_BY_ID, COSMETIC_BY_ID } from '../../shared/cards.js';
 import { randomBytes } from 'node:crypto';
 import { USERNAME_RE, hashPassword, verifyPassword, createSession, suspensionMessage, isAdmin, verifyGoogleCredential } from '../auth.js';
@@ -91,16 +92,16 @@ export async function getOwnedItems(db, userId) {
 
 export async function getProfile(db, userId) {
   const u = await db.one(
-    `SELECT id, username, email, google_sub IS NOT NULL AS google, avatar, hero_id, card_back, coins, active_deck_id, created_at FROM users WHERE id = $1`, [userId]);
+    `SELECT id, username, email, google_sub IS NOT NULL AS google, avatar, hero_id, card_back, look, coins, active_deck_id, created_at FROM users WHERE id = $1`, [userId]);
   if (!u) throw new HttpError(404, 'Cuenta no encontrada.');
   const owned = await getOwnedItems(db, userId);
   return {
-    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back,
+    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back, look: normalizeLook(u.look),
     coins: u.coins, activeDeckId: u.active_deck_id, createdAt: u.created_at, owned, isAdmin: isAdmin(u), google: u.google, email: u.email,
   };
 }
 
-export async function updateProfile(db, userId, { avatar, heroId, cardBack, username }) {
+export async function updateProfile(db, userId, { avatar, heroId, cardBack, username, look }) {
   const owned = new Set(await getOwnedItems(db, userId));
   if (username !== undefined) {
     if (typeof username !== 'string' || !USERNAME_RE.test(username)) throw new HttpError(400, 'El nombre debe tener entre 3 y 16 caracteres: letras, números o _.');
@@ -118,6 +119,16 @@ export async function updateProfile(db, userId, { avatar, heroId, cardBack, user
   if (heroId !== undefined) {
     if (!HERO_BY_ID[heroId] || !owned.has(heroId)) throw new HttpError(400, 'No tienes ese héroe.');
     await db.query('UPDATE users SET hero_id = $1 WHERE id = $2', [heroId, userId]);
+  }
+  if (look !== undefined) {
+    if (!look || typeof look !== 'object') throw new HttpError(400, 'Pirata no válido.');
+    const L = normalizeLook(look);
+    for (const c of PIRATE_CATS) {
+      for (const id of c.multi ? L[c.id] : [L[c.id]]) {
+        if (!canUse(c.id, id, owned)) throw new HttpError(403, pirateItem(c.id, id)?.unlockRank != null ? `«${pirateItem(c.id, id).name}» se gana subiendo de rango en el competitivo.` : `Aún no tienes «${pirateItem(c.id, id)?.name || id}». Cómpralo en la Tienda.`);
+      }
+    }
+    await db.query('UPDATE users SET look = $1 WHERE id = $2', [JSON.stringify(L), userId]);
   }
   if (cardBack !== undefined) {
     if (!COSMETIC_BY_ID[cardBack] || !owned.has(cardBack)) throw new HttpError(400, 'No tienes ese dorso.');

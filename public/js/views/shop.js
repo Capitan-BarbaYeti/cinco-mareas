@@ -1,11 +1,9 @@
-import { store, h, clear, api, toast, cardEl, confirmBox, modal, busy, refreshMe, heroArt } from '../core.js';
+import { store, h, clear, api, toast, cardEl, confirmBox, modal, busy, refreshMe, pirateHtml } from '../core.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, RARITY_LABEL, RARITIES } from '/shared/cards.js';
 import { artImg } from '../art.js';
 
 export async function renderShop(root) {
-  let shop = (await api('/shop')).shop;
-  let collection = (await api('/collection')).collection;
-  await refreshMe();
+  let [{ shop }, { collection }] = await Promise.all([api('/shop'), api('/collection'), refreshMe({ maxAge: 5000 })]);
   const coinsEl = h('b', String(store.me.profile.coins));
 
   const buy = async (btn, kind, itemId, name, price) => {
@@ -35,12 +33,14 @@ export async function renderShop(root) {
         h('p.small', `${c.size} cartas al azar${c.guarantee ? ` · al menos una ${RARITY_LABEL[c.guarantee].toLowerCase()} o mejor` : ''}`),
         h('ul.odds', RARITIES.map(r => h('li.r-' + r, h('span', RARITY_LABEL[r]), h('b', pct(c.odds[r] || 0))))),
         h('button.btn.gold.big', { onclick: e => buy(e.target, 'chest', c.id, c.name, c.price) }, `Abrir por ${c.price} ●`)))),
-      h('h2', 'Héroes'),
-      h('div.shop-row', shop.heroes.map(x => {
-        const hero = HERO_BY_ID[x.id];
-        return h('div.panel.shop-item', heroArt(x.id), h('b', hero.name), h('p.small.muted', hero.desc),
-          x.owned ? h('span.tag.gold', 'En tu poder') : h('button.btn.gold', { onclick: e => buy(e.target, 'hero', x.id, hero.name, x.price) }, `${x.price} ●`));
-      })),
+      h('h2', '🧵 Sastrería pirata'),
+      h('p.small.muted', 'Piezas para tu pirata. Toca una para verla puesta en ', h('a', { href: '#/pirata' }, 'Mi pirata'), '. Los tonos de piel son gratis.'),
+      ...shop.pirate.map(c => h('div.tailor-cat', h('h3', c.label), h('div.tailor-row', c.items.map(x => {
+        const trial = { ...(store.me.profile.look || {}), [c.id]: c.id === 'extras' ? [x.id] : x.id };
+        return h('div.panel.tailor-item' + (x.owned ? '.owned' : ''),
+          h('div.thumb', { html: pirateHtml(trial, { bg: false }) }), h('b.small', x.name),
+          x.owned ? h('span.tag.gold', 'En tu poder') : h('button.btn.small.gold', { onclick: e => buy(e.target, 'pirate', `${c.id}:${x.id}`, x.name, x.price) }, `${x.price} ●`));
+      })))),
       h('h2', 'Cosméticos'),
       h('div.shop-row', shop.cosmetics.map(x => {
         const c = COSMETIC_BY_ID[x.id];

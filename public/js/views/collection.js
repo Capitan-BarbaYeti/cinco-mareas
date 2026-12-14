@@ -14,8 +14,7 @@ const SORTS = {
 };
 
 export async function renderCollection(root) {
-  let collection = (await api('/collection')).collection;
-  let decks = (await api('/decks')).decks;
+  let [{ collection }, { decks }] = await Promise.all([api('/collection'), api('/decks')]);
   let tab = location.hash.includes('intercambios') ? 'repetidas' : 'cartas';
   let editing = null; // { id, name, cards }
   const f = { q: '', rarity: '', role: '', bff: '', owned: '', sort: 'coste' };

@@ -1,8 +1,8 @@
-import { store, h, clear, on, request, toast, api, avatarEl, busy, heroArt, refreshMe } from '../core.js';
+import { store, h, clear, on, request, toast, api, avatarEl, busy, pirateArt, refreshMe } from '../core.js';
 import { CREWS } from '/shared/bots.js';
 
 export async function renderPlay(root) {
-  await refreshMe().catch(() => {});
+  await refreshMe({ maxAge: 5000 }).catch(() => {});
   const offs = [];
   const deckInfo = h('p.muted.small');
   api('/decks').then(d => {
@@ -100,7 +100,7 @@ export async function renderPlay(root) {
     h('p.muted.small', 'Lucha contra tripulaciones controladas por el juego, de más fácil a más difícil, con tu mazo activo. Ganar da doblones (empatar, la mitad). No cuentan para el rango competitivo.'),
     h('p.small', left ? `Hoy te quedan ${left} victorias con premio (de ${bi.dailyLimit}).` : `Hoy ya has cobrado tus ${bi.dailyLimit} victorias con premio: ahora son de práctica. Mañana vuelven los premios.`),
     h('div.crew-list', CREWS.map(c => h('div.crew',
-      heroArt(c.heroId),
+      pirateArt(c.look),
       h('div.crew-info', h('div.crew-stars', '★'.repeat(c.stars) + '☆'.repeat(5 - c.stars)), h('b', c.name), h('div.small.muted', c.captain), h('p.small', c.desc)),
       h('div.crew-act', h('div.crew-prize', `+${bi.rewards[c.id] ?? 0} ●`),
         h('button.btn.gold', { onclick: e => busy(e.target, async () => { const r = await request('bot:start', { crewId: c.id }); if (!r.ok) toast(r.error, 'error'); }) }, 'Zarpar'))))));

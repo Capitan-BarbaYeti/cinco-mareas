@@ -90,6 +90,8 @@ function brute(o, id) {
   // solapas
   s += `<path d="M40 88 L52 112 L56 96 Z" fill="${coL}" ${W(1.6)}/><path d="M80 88 L68 112 L64 96Z" fill="${coS}" ${W(1.6)}/>`;
   if (o.shirt !== false) { const sh = o.shirt || '#d8c9a2'; s += `<path d="M48 88 L60 108 L72 88 L66 86 L60 96 L54 86Z" fill="${sh}" ${W(1.6)}/><path d="M60 96 L66 86 L72 88 L60 108Z" fill="${shade2(sh)}"/>`; }
+  if (o.stripes) s += `<path d="M44 96 L52 112 M70 112 L76 96" stroke="#e8e0cc" stroke-width="2.2" opacity=".8"/><path d="M14 108 L40 100 M12 114 L40 106 M80 100 L106 108 M80 106 L108 114" stroke="#2a3448" stroke-width="2.4"/>`;
+  if (o.royal) s += `<path d="M40 88 L52 112 M80 88 L68 112" stroke="${P.gold}" stroke-width="2.4" fill="none"/><path d="M24 112 L30 104 L36 112Z M84 112 L90 104 L96 112Z" fill="${P.gold}" ${W(1)}/>`;
   if (o.strap) s += `<path d="M34 90 L42 88 L92 120 L80 120Z" fill="#4a2e1c" ${W(1.6)}/><rect x="58" y="101" width="9" height="8" fill="${P.gold}" ${W(1.2)}/>`;
   if (o.chain) s += `<path d="M48 90 L60 104 L72 90" fill="none" stroke="${P.gold}" stroke-width="2.2" stroke-dasharray="2.4 1.6"/><path d="M56.5 101 L60 108 L63.5 101Z" fill="${P.gold}" ${W(1)}/>`;
   if (o.epaulettes) s += `<path d="M14 100 L22 90 L40 88 L42 94 L22 102Z" fill="${P.gold}" ${W(1.6)}/><path d="M106 100 L98 90 L80 88 L78 94 L98 102Z" fill="${tint(P.gold, '#1a2238', .3)}" ${W(1.6)}/><path d="M18 102 L16 108 M24 102 L22 108 M102 102 L104 108 M96 102 L98 108" ${W(1.4)}/>`;
@@ -136,6 +138,7 @@ function brute(o, id) {
     beak:    'M57 48 L62 48 L69 64 L61 69 L56 64 L60 60Z',
   }[o.nose || 'crooked'];
   s += `<path d="${NO}" fill="${skin}" ${W(1.8)}/><path d="M61 51 L65 66 L60 69Z" fill="${skS}"/><path d="M58 52 L56 63" stroke="${skL}" stroke-width="1.6"/>`;
+  if (o.monocle) s += `<circle cx="70" cy="53" r="7" fill="#cfe8f0" fill-opacity=".25" stroke="${P.gold}" stroke-width="2"/><path d="M76 57 Q84 74 80 96" stroke="${P.gold}" stroke-width="1" fill="none"/>`;
   if (o.noseRing) s += `<circle cx="60" cy="70.5" r="2.2" fill="none" stroke="${P.gold}" stroke-width="1.4"/>`;
   if (o.wart) s += `<rect x="45" y="63" width="3" height="3" transform="rotate(45 46.5 64.5)" fill="${skS}" ${W(.8)}/>`;
   // boca
@@ -157,6 +160,8 @@ function brute(o, id) {
       braids: 'M38 64 L42 84 L50 90 L48 108 L54 108 L56 92 L64 92 L66 108 L72 108 L70 90 L78 84 L82 64 L76 76 L70 79 L60 77 L50 79 L44 76Z',
       goatee: 'M53 79 L60 96 L67 79 L60 81Z',
     };
+    const bsz = { pequena: 'translate(60 76) scale(.92 .82) translate(-60 -76)', mediana: '', grande: 'translate(60 76) scale(1.12 1.3) translate(-60 -76)' }[o.beardSize] || '';
+    s += bsz ? `<g transform="${bsz}">` : '<g>';
     s += `<path d="${BE[o.beard] || BE.full}" fill="${bcol}" ${W(1.8)}/>`;
     if (o.beard !== 'goatee') {
       s += `<path d="M62 77 L70 79 L78 76 L84 62 L80 82 L72 96 L66 90Z" fill="${bS}" opacity=".9"/>`;
@@ -164,6 +169,7 @@ function brute(o, id) {
       s += `<path d="M46 74 L54 69 L60 72 L66 69 L74 74 L68 77 L60 75 L52 77Z" fill="${tint(bcol, '#000', .15)}" ${W(1.3)}/>`;
       if (mouth === 'roar' || mouth === 'sneer') s += `<path d="M52 77 L68 77 L65 82 L55 82Z" fill="#2a0806" ${W(1)}/>` + teeth([[55, 77, 2.6, 2], [58.6, 77, 2.6, 2.2], [62.2, 77, 2.6, 2]], o.goldTooth);
     }
+    s += '</g>';
   }
   // cicatrices
   for (const sc of o.scars || []) {
@@ -196,7 +202,26 @@ function brute(o, id) {
   } else if (o.hat === 'skullcap') {
     s += `<path d="M34 46 L36 28 L60 20 L84 28 L86 46 L72 38 L60 37 L48 38Z" fill="${hc}" ${W(2.2)}/><path d="M66 21 L84 28 L86 46 L72 38 L70 30Z" fill="${hS}"/>`;
   }
+  if (o.pipe) s += `<path d="M64 78 L80 84" stroke="#3a2618" stroke-width="3" stroke-linecap="round"/><path d="M78 80 L88 80 L87 92 L80 92Z" fill="#5a3a22" ${W(1.6)}/><path d="M84 76 q-4 -6 2 -10 q4 -4 0 -10" stroke="#d8d4c8" stroke-width="1.6" fill="none" opacity=".7"/>`;
   return s;
+}
+
+// ---------- TU PIRATA (personalizable) ----------
+// o = opciones de lookToDraw (shared/pirate.js)
+export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk' } = {}) {
+  n++;
+  const id = 'p' + n;
+  let body = bg ? scene(o.ghost ? 'night' : sc, id) : '';
+  if (o.ghost) body += `<circle cx="60" cy="62" r="54" fill="#7ad0b0" opacity=".16"/><circle cx="60" cy="62" r="42" fill="#a8f0d0" opacity=".1"/>`;
+  let fig = brute(o, id);
+  if (o.parrot) fig += `<g transform="translate(-2 -4)"><path d="M16 96 L22 78 L30 72 L36 76 L34 92 L24 100Z" fill="#c8301e" ${W(1.6)}/><path d="M24 82 L30 76 L34 80 L30 92Z" fill="#2a7a3a" ${W(1.2)}/><path d="M30 72 L36 70 L38 76 L34 76Z" fill="#e8c84a" ${W(1.2)}/><circle cx="31.5" cy="74.5" r="1.3" fill="${INK}"/><path d="M18 98 L12 112 L22 104Z" fill="#2a5aa8" ${W(1.2)}/></g>`;
+  if (o.hook) {
+    const metal = o.hook === 'garfio_oro' ? P.gold : P.steel;
+    fig += `<path d="M98 122 L100 104 L110 104 L112 122Z" fill="${tint(o.coat || '#3a2c26', '#000', .25)}" ${W(1.8)}/><path d="M98 104 L112 104 L110 98 L100 98Z" fill="#4a2e1c" ${W(1.4)}/><path d="M105 98 V84 Q105 70 94 72 Q88 74 90 82" fill="none" stroke="${INK}" stroke-width="6.5" stroke-linecap="round"/><path d="M105 98 V84 Q105 70 94 72 Q88 74 90 82" fill="none" stroke="${metal}" stroke-width="3.6" stroke-linecap="round"/><path d="M103 88 V80" stroke="#fff" stroke-width="1" opacity=".6"/>`;
+  }
+  if (o.ghost) fig = `<g opacity=".93">${fig}</g><path d="M30 30 q-6 12 0 22 M90 32 q6 12 0 24 M44 100 q-4 10 2 20 M78 102 q4 8 -2 18" stroke="#a8f0d0" stroke-width="2" fill="none" opacity=".7"/>`;
+  body += fig;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}">${body}</svg>`;
 }
 // ---------- objetos ----------
 const PROPS = {

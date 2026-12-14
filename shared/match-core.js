@@ -47,7 +47,7 @@ export class Match {
     this.result = null;
     this.players = players.map((p, i) => ({
       idx: i,
-      userId: p.userId, username: p.username, avatar: p.avatar, heroId: p.heroId, cardBack: p.cardBack,
+      userId: p.userId, username: p.username, avatar: p.avatar, heroId: p.heroId, look: p.look || null, cardBack: p.cardBack,
       hp: p.hp ?? cfg.heroStartHp, maxHp: p.hp ?? cfg.heroStartHp,
       pile: shuffle(p.deck).map(cardId => ({ uid: `${i}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId })),
       hand: [],
@@ -250,7 +250,7 @@ export class Match {
       this.hooks.send(p.userId, 'match:over', {
         matchId: this.id, mode: this.mode, meta: this.meta, you: p.idx, winner, reason, rounds: this.round,
         result: winner === null ? 'draw' : winner === p.idx ? 'win' : 'loss',
-        heroes: this.players.map(x => ({ name: x.username, heroId: x.heroId, hp: x.hp })),
+        heroes: this.players.map(x => ({ name: x.username, heroId: x.heroId, look: x.look, hp: x.hp })),
         log: this.log,
         reward: r ? { coins: r.reward.coins, formula: r.reward.formula, multipliers: r.reward.multipliers,
           rankPoints: r.reward.rankPoints, granted: r.granted, before: r.before, after: r.after, totalCoins: r.coins,
@@ -268,7 +268,7 @@ export class Match {
       matchId: this.id, mode: this.mode, you: i, round: this.round, phase: this.phase,
       deadline: this.deadline, serverNow: Date.now(),
       me: {
-        username: me.username, avatar: me.avatar, heroId: me.heroId, hp: me.hp, maxHp: me.maxHp, energy: me.energy,
+        username: me.username, avatar: me.avatar, heroId: me.heroId, look: me.look, hp: me.hp, maxHp: me.maxHp, energy: me.energy,
         hand: me.hand.map(c => ({ uid: c.uid, cardId: c.cardId })),
         board: me.board.map(l => l.map(publicUnit)),
         confirmed: me.confirmed,
@@ -277,7 +277,7 @@ export class Match {
         pileCount: me.pile.length,
       },
       opp: {
-        username: op.username, avatar: op.avatar, heroId: op.heroId, cardBack: op.cardBack, hp: op.hp, maxHp: op.maxHp,
+        username: op.username, avatar: op.avatar, heroId: op.heroId, look: op.look, cardBack: op.cardBack, hp: op.hp, maxHp: op.maxHp,
         board: op.board.map(l => l.map(publicUnit)), // solo personajes ya revelados en rondas anteriores
         handCount: op.hand.length, pileCount: op.pile.length,
         confirmed: op.confirmed, connected: op.connected,

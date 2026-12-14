@@ -11,31 +11,31 @@ const rep = (id, n) => Array(n).fill(id);
 
 export const CREWS = [
   {
-    id: 'bot_borrachos', stars: 1, name: 'Los Grumetes Borrachos', captain: 'Capitán Rata Tuerta', heroId: 'h_anclas',
+    id: 'bot_borrachos', look: { piel: 'p2', cara: 'wide', gesto: 'sneer', pelo: 'corto', barba: 'stubble', colorBarba: 'castano', sombrero: 'gorro', ropa: 'harapos', ojo: 'parche', extras: ['diente_oro'] }, stars: 1, name: 'Los Grumetes Borrachos', captain: 'Capitán Rata Tuerta', heroId: 'h_anclas',
     desc: 'Medio ahogados en ron desde el desayuno. Colocan cartas a ciegas y a veces se olvidan de jugar.',
     deck: [...rep('c_grumete', 2), ...rep('c_mono', 2), ...rep('c_loro', 2), ...rep('c_marinero', 2), ...rep('c_cocinero', 2), ...rep('c_artillera', 2), ...rep('c_tuerto', 2), 'c_cangrejo'],
     ai: { samples: 1, noise: 30, skip: .35 },
   },
   {
-    id: 'bot_cangrejo', stars: 2, name: 'La Cofradía del Cangrejo', captain: 'Capitana Uñas Negras', heroId: 'h_marearoja',
+    id: 'bot_cangrejo', look: { piel: 'p5', cara: 'gaunt', gesto: 'smirk', pelo: 'melena', barba: 'ninguna', colorBarba: 'negro', sombrero: 'bandana', ropa: 'chaleco', extras: ['pendiente', 'tatuaje'] }, stars: 2, name: 'La Cofradía del Cangrejo', captain: 'Capitana Uñas Negras', heroId: 'h_marearoja',
     desc: 'Tozudos y acorazados. No atacan mucho, pero cuesta horrores tumbarlos.',
     deck: [...rep('c_cangrejo', 2), ...rep('c_cocinero', 2), ...rep('c_marinero', 2), ...rep('c_contramaestre', 2), ...rep('c_loro', 2), ...rep('c_cirujana', 2), ...rep('c_artillera', 2), 'c_maton'],
     ai: { samples: 8, noise: 10, skip: .1 },
   },
   {
-    id: 'bot_niebla', stars: 3, name: 'Los Degolladores de la Niebla', captain: 'Silas el Mudo', heroId: 'h_barbaferro',
+    id: 'bot_niebla', look: { piel: 'p1', cara: 'gaunt', gesto: 'grim', pelo: 'calvo', barba: 'goatee', colorBarba: 'gris', sombrero: 'capucha', ropa: 'levita', ojo: 'muerto', extras: ['cicatriz'] }, stars: 3, name: 'Los Degolladores de la Niebla', captain: 'Silas el Mudo', heroId: 'h_barbaferro',
     desc: 'Aparecen entre la bruma y van directos a tu garganta. Mucho daño, poca vida.',
     deck: ['c_corsaria', ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_marinero', 2), ...rep('c_rata', 2)],
     ai: { samples: 40, noise: 4, skip: 0 },
   },
   {
-    id: 'bot_tormenta', stars: 4, name: 'Los Hijos de la Tormenta', captain: 'Capitana Sangre Salada', heroId: 'h_brujula',
+    id: 'bot_tormenta', look: { piel: 'p6', cara: 'brute', gesto: 'roar', pelo: 'melena', barba: 'braids', tamBarba: 'mediana', colorBarba: 'pelirrojo', sombrero: 'tricornio', ropa: 'casaca_roja', mano: 'garfio', extras: ['pendiente'] }, stars: 4, name: 'Los Hijos de la Tormenta', captain: 'Capitana Sangre Salada', heroId: 'h_brujula',
     desc: 'Veteranos que calculan cada abordaje y aguantan castigo: su capitana empieza con 24 de vida.',
     deck: [...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_artillera', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_cuchillos'],
     ai: { samples: 150, noise: 1, skip: 0, foresight: true }, hp: 24,
   },
   {
-    id: 'bot_galeon', stars: 5, name: 'El Galeón Maldito', captain: 'El Ahogado', heroId: 'h_barbaferro',
+    id: 'bot_galeon', look: { piel: 'fantasma', cara: 'brute', gesto: 'roar', pelo: 'corto', barba: 'long', tamBarba: 'grande', colorBarba: 'alga', sombrero: 'tricornio_calavera', ropa: 'almirante', ojo: 'muerto', mano: 'garfio', extras: ['cicatriz'] }, stars: 5, name: 'El Galeón Maldito', captain: 'El Ahogado', heroId: 'h_barbaferro',
     desc: 'Muertos que no olvidan. Piensan por delante, llevan una legendaria y su capitán empieza con 30 de vida.',
     deck: ['c_galeon', 'c_sirena', ...rep('c_corsaria', 2), ...rep('c_mono', 2), ...rep('c_tuerto', 2), ...rep('c_barril', 2), ...rep('c_grumete', 2), ...rep('c_arponero', 2), 'c_tiburon'],
     ai: { samples: 380, noise: 0, skip: 0, foresight: true }, hp: 30,

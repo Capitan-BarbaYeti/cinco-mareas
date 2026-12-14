@@ -1,5 +1,7 @@
 // Núcleo del cliente: API REST, socket en tiempo real, estado global y utilidades de interfaz.
 import { CARD_BY_ID, HERO_BY_ID, RARITY_LABEL, abilityText } from '/shared/cards.js';
+import { pirateSvg } from './art-vec.js';
+import { lookToDraw } from '/shared/pirate.js';
 import { artImg } from './art.js';
 
 // ---------- Estado global ----------
@@ -46,11 +48,21 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-export async function refreshMe() {
-  store.me = await api('/me');
-  store.online = store.me.online;
-  emitLocal('me', store.me);
-  return store.me;
+// maxAge: al abrir una pestaña, si los datos tienen menos de esos ms (o ya se
+// están pidiendo), se reutilizan. Tras comprar o cambiar algo se llama sin maxAge.
+let meInFlight = null, meAt = 0;
+export async function refreshMe({ maxAge = 0 } = {}) {
+  if (maxAge && store.me && Date.now() - meAt < maxAge) return store.me;
+  if (maxAge && meInFlight) return meInFlight;
+  const run = (async () => {
+    const me = await api('/me');
+    store.me = me; meAt = Date.now();
+    store.online = me.online;
+    emitLocal('me', me);
+    return me;
+  })();
+  meInFlight = run;
+  try { return await run; } finally { if (meInFlight === run) meInFlight = null; }
 }
 
 // ---------- Socket ----------
@@ -226,6 +238,15 @@ export function cardDetail(cardId, extra) {
       extra || null)));
 }
 
+// Dibujo de tu pirata (se cachea por aspecto para no redibujar al cambiar de pestaña)
+const pirateCache = new Map();
+export function pirateHtml(look, { bg = true } = {}) {
+  const key = JSON.stringify(look || null) + bg;
+  let svg = pirateCache.get(key);
+  if (!svg) { svg = pirateSvg(lookToDraw(look), { bg }); if (pirateCache.size > 300) pirateCache.clear(); pirateCache.set(key, svg); }
+  return svg;
+}
+export function pirateArt(look, opts) { return h('div.hero-art.pirate-art', { html: pirateHtml(look, opts) }); }
 export function heroArt(heroId) {
   const hero = HERO_BY_ID[heroId] || HERO_BY_ID.h_barbaferro;
   return h('div.hero-art', { style: { '--hero': hero.color }, html: artImg(hero.art) });

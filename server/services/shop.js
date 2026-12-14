@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { CARDS, CARD_BY_ID, HEROES, COSMETICS, RARITIES } from '../../shared/cards.js';
 import { HttpError } from '../errors.js';
+import { PIRATE_CATS, pirateItem, pirateItemKey } from '../../shared/pirate.js';
 
 // Catálogo de la tienda generado a partir de la configuración.
 export function shopCatalog(owned = []) {
@@ -10,7 +11,7 @@ export function shopCatalog(owned = []) {
   return {
     chests: eco.chests.map(c => ({ id: c.id, name: c.name, price: c.price, size: c.size, odds: c.odds, guarantee: c.guarantee || null })),
     cards: eco.shopCards.map(id => CARD_BY_ID[id]).filter(Boolean).map(c => ({ id: c.id, price: eco.cardPrice[c.rarity] })),
-    heroes: HEROES.filter(h => !h.free).map(h => ({ id: h.id, price: h.price, owned: ownedSet.has(h.id) })),
+    pirate: PIRATE_CATS.map(c => ({ id: c.id, label: c.label, items: c.items.filter(i => i.price > 0).map(i => ({ id: i.id, name: i.name, price: i.price, owned: ownedSet.has(pirateItemKey(c.id, i.id)) })) })).filter(c => c.items.length),
     cosmetics: COSMETICS.filter(c => !c.free).map(c => ({ id: c.id, price: c.price, owned: ownedSet.has(c.id) })),
   };
 }
@@ -78,8 +79,18 @@ export async function buy(db, userId, kind, itemId) {
       // El orden de revelación lo decide el navegador (lo especial, al final).
       return { coins, granted, chest: chest.id };
     }
-    if (kind === 'hero' || kind === 'cosmetic') {
-      const list = kind === 'hero' ? HEROES : COSMETICS;
+    if (kind === 'pirate') {
+      const [cat, id] = String(itemId || '').split(':');
+      const it = pirateItem(cat, id);
+      if (!it || !(it.price > 0) || it.unlockRank != null) throw new HttpError(400, 'Esa pieza no se vende.');
+      const key = pirateItemKey(cat, id);
+      if (await t.one('SELECT 1 FROM owned_items WHERE user_id = $1 AND item_id = $2', [userId, key])) throw new HttpError(400, 'Ya lo tienes.');
+      const coins = await spend(t, userId, it.price, 'compra_pirata', { itemId: key });
+      await t.query('INSERT INTO owned_items (user_id, item_id) VALUES ($1, $2)', [userId, key]);
+      return { coins, granted: [key] };
+    }
+    if (kind === 'cosmetic') {
+      const list = COSMETICS;
       const item = list.find(x => x.id === itemId && !x.free);
       if (!item) throw new HttpError(400, 'Objeto inexistente.');
       const have = await t.one('SELECT 1 FROM owned_items WHERE user_id = $1 AND item_id = $2', [userId, item.id]);

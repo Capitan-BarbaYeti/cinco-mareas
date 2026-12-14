@@ -1,7 +1,7 @@
 // Arranque de la aplicación de una sola página (los menús cambian sin recargar).
 import { music, musicButton, setScene } from './music.js';
 import { renderMessages } from './views/messages.js';
-import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs, rankEmblem } from './core.js';
+import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs, rankEmblem, pirateHtml } from './core.js';
 import { HEROES, HERO_BY_ID, COSMETICS, CARD_BY_ID } from '/shared/cards.js';
 import { artImg } from './art.js';
 import { RANKS } from '/shared/ranks.js';
@@ -14,6 +14,7 @@ import { renderCollection } from './views/collection.js';
 import { renderShop } from './views/shop.js';
 import { renderSeason } from './views/season.js';
 import { renderTournaments } from './views/tournaments.js';
+import { renderPirate } from './views/pirate.js';
 import { renderFriends } from './views/friends.js';
 import { renderMatch } from './views/match.js';
 import { renderAdmin } from './views/admin.js';
@@ -31,6 +32,7 @@ const ROUTES = {
   temporada: { label: 'Temporada', icon: 'compass', render: renderSeason },
   amigos: { label: 'Amigos', icon: 'hook', render: renderFriends },
   mensajes: { label: 'Mensajes', icon: 'parrot', render: renderMessages },
+  pirata: { label: 'Mi pirata', icon: 'skull', render: renderPirate, hidden: true },
   admin: { label: 'Admin', icon: 'compass', render: renderAdmin, adminOnly: true },
 };
 
@@ -45,7 +47,7 @@ function buildShell() {
   const rankBox = h('a.rank-badge', { href: '#/temporada', title: 'Tu rango competitivo' });
   const nameBox = h('span.pname');
   const nav = h('nav.mainnav', { 'aria-label': 'Menú principal' },
-    Object.entries(ROUTES).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
+    Object.entries(ROUTES).filter(([, r]) => !r.hidden).map(([k, r]) => h('a.navlink' + (r.adminOnly ? '.admin-only' : ''), { href: '#/' + k, 'data-route': k, hidden: r.adminOnly && !store.me?.profile?.isAdmin },
       h('span.navicon', { html: artImg(r.icon, { bg: false }) }), h('span', r.label), k === 'mensajes' ? h('span.badge.nav-badge', { hidden: true }) : null)));
   const top = h('header.topbar',
     h('a.brand', { href: '#/inicio', 'aria-label': 'Cinco Mareas: inicio' }, h('img.brand-logo', { src: '/img/logo-520.webp', alt: 'Cinco Mareas' })),
@@ -111,7 +113,7 @@ function portraitProgress() {
 async function openProfile() {
   const p = store.me.profile;
   const owned = new Set(p.owned);
-  let sel = { avatar: p.avatar, heroId: p.heroId, cardBack: p.cardBack };
+  let sel = { avatar: p.avatar, cardBack: p.cardBack };
   const pick = (list, key, render) => h('div.pick-row', list.map(item => {
     const b = h('button.pick' + (sel[key] === item.value ? '.on' : '') + (item.locked ? '.locked' : ''),
       { disabled: item.locked, title: item.title, onclick: () => { sel[key] = item.value; b.parentElement.querySelectorAll('.pick').forEach(x => x.classList.remove('on')); b.classList.add('on'); } },
@@ -129,8 +131,8 @@ async function openProfile() {
       ? pick(store.me.portraits.map(id => ({ value: 'card:' + id, title: CARD_BY_ID[id]?.name })), 'avatar', a => avatarEl(a.value, 56))
       : h('p.small', 'Todavía no tienes ninguno.'),
     portraitProgress(),
-    h('h3', 'Héroe'), pick(HEROES.map(x => ({ value: x.id, locked: !owned.has(x.id), title: owned.has(x.id) ? x.name : `${x.name} (en la tienda)` })), 'heroId',
-      x => h('div.pick-hero', { html: artImg(HERO_BY_ID[x.value].art) })),
+    h('h3', 'Mi pirata'), h('div.row', h('div.pick-hero', { html: pirateHtml(p.look) }),
+      h('a.btn.gold', { href: '#/pirata', onclick: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) }, '✎ Personalizar mi pirata')),
     h('h3', 'Dorso de carta'), pick(COSMETICS.map(x => ({ value: x.id, locked: !owned.has(x.id), title: x.name })), 'cardBack',
       x => h('div.cardback.back-' + COSMETICS.find(c => c.id === x.value).style)),
     h('label.check', animToggle, ' Animaciones de combate'),
@@ -148,21 +150,58 @@ async function openProfile() {
   }
 }
 
+// Cada pestaña recuerda su última versión: al volver se enseña al instante
+// (sin poder tocarla) mientras llegan los datos frescos, y luego se cambia.
+const viewCache = new Map();
+let navSeq = 0;
 async function route() {
   const name = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'inicio';
-  if (!store.token) { if (cleanup) cleanup(); cleanup = null; shell = null; return renderAuth(app, onLoggedIn); }
-  if (!shell) shell = buildShell();
+  if (!store.token) { if (cleanup) cleanup(); cleanup = null; shell = null; viewCache.clear(); return renderAuth(app, onLoggedIn); }
+  if (!shell) { shell = buildShell(); viewCache.clear(); }
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
-  const main = clear(shell.main);
+  const seq = ++navSeq;
+  const main = shell.main;
+  for (const old of [...main.children]) {
+    old.remove();
+    if (old.dataset.key && !old.classList.contains('stale') && !old.hidden) viewCache.set(old.dataset.key, old);
+  }
   document.body.classList.toggle('in-match', name === 'partida');
   setScene(name);
   shell.nav.querySelectorAll('.navlink').forEach(a => a.classList.toggle('active', a.dataset.route === name));
   if (name === 'partida') { cleanup = renderMatch(main); return; }
   const r = ROUTES[name] || ROUTES.inicio;
   document.title = `${r.label} · Cinco Mareas`;
-  try { cleanup = await r.render(main) || null; }
-  catch (e) { main.append(h('div.panel.error-box', h('h2', 'No se pudo cargar esta sección'), h('p', e.message), h('button.btn', { onclick: route }, 'Reintentar'))); }
+  const key = location.hash || '#/inicio';
+  const page = h('div.view-page', { 'data-key': key });
+  const stale = viewCache.get(key);
+  if (stale) { viewCache.delete(key); stale.inert = true; stale.classList.add('stale'); main.append(stale); page.hidden = true; }
+  else main.append(h('div.view-loading', h('span.spinner'), ' Cargando…'));
+  main.append(page);
+  let c = null;
+  try { c = await r.render(page) || null; }
+  catch (e) { clear(page).append(h('div.panel.error-box', h('h2', 'No se pudo cargar esta sección'), h('p', e.message), h('button.btn', { onclick: route }, 'Reintentar'))); }
+  if (seq !== navSeq) { try { c?.(); } catch {} page.remove(); return; } // ya se fue a otra pestaña
+  cleanup = c;
+  for (const el of [...main.children]) if (el !== page) el.remove();
+  page.hidden = false;
+  if (viewCache.size > 12) viewCache.delete(viewCache.keys().next().value);
   main.focus({ preventScroll: true });
+  if (!prewarmed) { prewarmed = true; setTimeout(prewarm, 1500); }
+}
+
+// Tras abrir la web, prepara en segundo plano las pestañas principales para
+// que la primera visita a cada una también sea instantánea.
+let prewarmed = false;
+async function prewarm() {
+  const myShell = shell;
+  for (const k of ['jugar', 'coleccion', 'tienda', 'torneos', 'temporada']) {
+    const key = '#/' + k;
+    if (shell !== myShell || !store.token || viewCache.has(key) || location.hash === key || document.body.classList.contains('in-match')) continue;
+    const page = h('div.view-page', { 'data-key': key });
+    try { const c = await ROUTES[k].render(page); try { c?.(); } catch {} } catch { continue; }
+    if (shell === myShell && location.hash !== key) viewCache.set(key, page);
+    await new Promise(r => setTimeout(r, 150));
+  }
 }
 
 async function onLoggedIn() {

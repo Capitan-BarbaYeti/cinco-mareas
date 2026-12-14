@@ -72,8 +72,8 @@ export async function startBotMatch(crewId, dev = null) {
   match = new Match({
     mode: 'bot', cfg, hooks,
     players: [
-      { userId: 'me', username: p.username, avatar: p.avatar, heroId: p.heroId, cardBack: p.cardBack, deck, hp: dev?.myHp || undefined },
-      { userId: 'bot', username: crew.captain, avatar: 'skull', heroId: crew.heroId, cardBack: 'back_abyss', deck: crew.deck, hp: dev?.botHp || crew.hp },
+      { userId: 'me', username: p.username, avatar: p.avatar, heroId: p.heroId, look: p.look, cardBack: p.cardBack, deck, hp: dev?.myHp || undefined },
+      { userId: 'bot', username: crew.captain, avatar: 'skull', heroId: crew.heroId, look: crew.look, cardBack: 'back_abyss', deck: crew.deck, hp: dev?.botHp || crew.hp },
     ],
   });
   current = { match, crewId, dev };

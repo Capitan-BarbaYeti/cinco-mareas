@@ -13,6 +13,7 @@ import * as chat from './services/chat.js';
 import * as progress from './services/progress.js';
 import * as trade from './services/trade.js';
 import { rankInfo } from '../shared/ranks.js';
+import { GHOST_RANK } from '../shared/pirate.js';
 import { GAME_CONFIG } from '../shared/config.js';
 import { announcement, maintenance } from './settings.js';
 
@@ -54,25 +55,33 @@ export function createApi(db, lobby) {
   // Resumen para el menú de inicio: perfil, temporada, eventos, notificaciones.
   r.get('/me', auth, wrap(async req => {
     const uid = req.user.id;
-    const profile = await accounts.getProfile(db, uid);
-    const ov = await seasons.seasonOverview(db, uid);
-    const fr = await friends.listFriends(db, uid, lobby.isOnline);
-    const inv = await lobby.listInvites(uid);
+    // Todo lo que no depende de otra cosa se pide a la vez (antes iba en fila y tardaba).
+    await trade.unlockPortraits(db, uid);
+    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday] = await Promise.all([
+      accounts.getProfile(db, uid), seasons.seasonOverview(db, uid), friends.listFriends(db, uid, lobby.isOnline), lobby.listInvites(uid),
+      coll.listDecks(db, uid), seasons.unseenPayouts(db, uid), trade.listPortraits(db, uid), coll.getCollection(db, uid),
+      progress.ensureRefCode(db, uid), progress.referralStats(db, uid), progress.botRewardsToday(db, uid),
+    ]);
+    // Piel «Capitán Fantasma»: se gana al llegar al rango y se queda para siempre.
+    if (rankInfo(ov.me.points).index >= GHOST_RANK && !profile.owned.includes('px:piel:fantasma')) {
+      await db.query(`INSERT INTO owned_items (user_id, item_id) VALUES ($1, 'px:piel:fantasma') ON CONFLICT DO NOTHING`, [uid]);
+      profile.owned.push('px:piel:fantasma');
+      lobby.send(uid, 'notice', { text: '👻 ¡Has desbloqueado la piel Capitán Fantasma! Póntela en tu pirata.' });
+    }
     const notifications = [];
     if (fr.incoming.length) notifications.push({ kind: 'friend', text: `Tienes ${fr.incoming.length} solicitud(es) de amistad.`, go: 'amigos' });
     if (inv.invites.length) notifications.push({ kind: 'invite', text: `Tienes ${inv.invites.length} invitación(es) a partida.`, go: 'amigos' });
     const pendingTiers = ov.tiers.filter(t => t.available);
     if (pendingTiers.length) notifications.push({ kind: 'reward', text: `Tienes ${pendingTiers.length} recompensa(s) de temporada por recoger.`, go: 'temporada' });
-    const decks = await coll.listDecks(db, uid);
     const active = decks.find(d => d.active);
     if (!active || !active.valid) notifications.push({ kind: 'deck', text: 'Tu mazo activo no es válido: revísalo en la colección.', go: 'coleccion' });
     return {
       ok: true, profile, season: ov.season, events: ov.events, seasonMe: ov.me,
       pendingRewards: pendingTiers, friends: fr.friends, notifications, online: lobby.onlineCount(), avatars: accounts.AVATARS,
-      rank: rankInfo(ov.me.points), seasonPayouts: await seasons.unseenPayouts(db, uid),
-      portraits: (await trade.unlockPortraits(db, uid), await trade.listPortraits(db, uid)), portraitCopies: GAME_CONFIG.economy.portraitCopies, collection: await coll.getCollection(db, uid),
-      referral: { code: await progress.ensureRefCode(db, uid), ...(await progress.referralStats(db, uid)) },
-      bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: await progress.botRewardsToday(db, uid) },
+      rank: rankInfo(ov.me.points), seasonPayouts,
+      portraits, portraitCopies: GAME_CONFIG.economy.portraitCopies, collection,
+      referral: { code: refCode, ...refStats },
+      bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: botsToday },
       inMatch: lobby.userMatch.get(uid) || null,
     };
   }));

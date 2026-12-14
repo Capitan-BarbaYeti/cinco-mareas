@@ -41,6 +41,8 @@ export async function startServer({ port = Number(process.env.PORT || 3000), dat
   });
   app.use('/api', createApi(db, lobby));
   app.use('/shared', express.static(join(root, 'shared'), { maxAge: 0 }));
+  // Los dibujos llevan versión (?v=), así que el navegador puede guardarlos una semana.
+  app.use('/img', express.static(join(root, 'public', 'img'), { maxAge: '7d' }));
   app.use(express.static(join(root, 'public'), { maxAge: 0, extensions: ['html'] }));
   app.get('*', (req, res) => res.sendFile(join(root, 'public', 'index.html')));
 

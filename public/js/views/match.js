@@ -1,6 +1,6 @@
 // Pantalla de partida: preparación simultánea, revelación y reproducción del combate.
 // El navegador NO decide nada: valida para avisar, pero el resultado lo calcula el servidor.
-import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, heroArt, avatarEl, prefs, refreshMe } from '../core.js';
+import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, pirateArt, avatarEl, prefs, refreshMe } from '../core.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
 import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev } from '../offline.js';
@@ -125,15 +125,14 @@ export function renderMatch(root) {
     const p = isMe ? view.me : view.opp;
     const hp = disp ? disp.hp[side] : p.hp;
     const max = p.maxHp || GAME_CONFIG.heroStartHp;
-    const hero = HERO_BY_ID[p.heroId];
     const status = isMe
       ? (view.phase === 'prep' ? (view.me.confirmed ? '🔒 Formación bloqueada — esperando al rival' : 'Prepara tu formación') : view.phase === 'combat' ? '⚔ Combate' : '')
       : (!view.opp.connected ? '⚠ Desconectado — esperando que vuelva' : view.phase === 'prep' ? (view.opp.confirmed ? '✔ ¡Formación lista!' : '… Preparando su formación') : '');
     return h('div.pbar-inner', { 'data-hero': side },
-      heroArt(p.heroId),
+      pirateArt(p.look),
       isMe ? emoteButton() : null,
       h('div.pinfo',
-        h('div.row', avatarEl(p.avatar, 24), h('b', p.username), h('span.muted.small', hero?.name || '')),
+        h('div.row', avatarEl(p.avatar, 24), h('b', p.username), null),
         h('div.hpbar', { role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': hp, 'aria-label': `Vida de ${p.username}` },
           h('div.hpfill', { style: { width: Math.max(0, Math.min(100, hp / max * 100)) + '%' } }), h('span.hptext', `❤ ${Math.max(0, hp)} / ${max}`)),
         h('div.small.status' + (isMe ? '' : view.opp.confirmed ? '.ok' : ''), status)),
@@ -560,7 +559,7 @@ export function renderMatch(root) {
     clear(el.overlay).append(h('div.result-wrap',
       h('div.panel.result.' + o.result, { role: 'dialog', 'aria-label': 'Resultado de la partida' },
         h('h1.title', title), h('p.muted', REASON[o.reason] || o.reason, ` · ${o.rounds} ronda(s)`),
-        h('div.result-heroes', o.heroes.map((x, i) => h('div.rhero' + (i === me ? '.me' : ''), heroArt(x.heroId), h('b', x.name), h('div', `❤ ${Math.max(0, x.hp)}`), h('div.small.muted', HERO_BY_ID[x.heroId]?.name || '')))),
+        h('div.result-heroes', o.heroes.map((x, i) => h('div.rhero' + (i === me ? '.me' : ''), pirateArt(x.look), h('b', x.name), h('div', `❤ ${Math.max(0, x.hp)}`)))),
         h('div.result-summary',
           h('div', `Daño a héroes: tú infligiste ${totalDmg[op]}, recibiste ${totalDmg[me]}.`),
           h('div', `Personajes eliminados: tú ${kills[me]}, rival ${kills[op]}.`)),

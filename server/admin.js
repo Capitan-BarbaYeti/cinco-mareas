@@ -3,6 +3,9 @@
 import express from 'express';
 import { HttpError } from './errors.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID } from '../shared/cards.js';
+import { PIRATE_CATS, pirateItem, pirateItemKey, normalizeLook, DEFAULT_LOOK } from '../shared/pirate.js';
+const isPx = k => typeof k === 'string' && k.startsWith('px:') && !!pirateItem(...k.slice(3).split(':'));
+const ALL_PX = PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null).map(i => pirateItemKey(c.id, i.id)));
 import { currentSeason } from './services/seasons.js';
 import { CARDS } from '../shared/cards.js';
 import { unlockPortraits, portraitText } from './services/trade.js';
@@ -116,13 +119,20 @@ export function createAdminApi(db, lobby, wrap) {
   r.post('/users/:id/items', wrap(async req => {
     const id = userId(req);
     const itemId = req.body?.itemId;
-    if (!HERO_BY_ID[itemId] && !COSMETIC_BY_ID[itemId]) throw new HttpError(400, 'Objeto inexistente.');
+    if (!HERO_BY_ID[itemId] && !COSMETIC_BY_ID[itemId] && !isPx(itemId)) throw new HttpError(400, 'Objeto inexistente.');
     if (req.body?.give) {
       await db.query('INSERT INTO owned_items (user_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, itemId]);
     } else {
       const free = HERO_BY_ID[itemId]?.free || COSMETIC_BY_ID[itemId]?.free;
       if (free) throw new HttpError(400, 'Los objetos gratuitos no se pueden quitar.');
       await db.query('DELETE FROM owned_items WHERE user_id = $1 AND item_id = $2', [id, itemId]);
+      if (isPx(itemId)) { // si lo llevaba puesto, vuelve a la pieza gratis
+        const [, cat, piece] = itemId.split(':');
+        const u = await db.one('SELECT look FROM users WHERE id = $1', [id]);
+        const L = normalizeLook(u?.look);
+        if (Array.isArray(L[cat])) L[cat] = L[cat].filter(x => x !== piece); else if (L[cat] === piece) L[cat] = DEFAULT_LOOK[cat];
+        await db.query('UPDATE users SET look = $2 WHERE id = $1', [id, JSON.stringify(L)]);
+      }
       await db.query(`UPDATE users SET hero_id = CASE WHEN hero_id = $2 THEN 'h_barbaferro' ELSE hero_id END,
         card_back = CASE WHEN card_back = $2 THEN 'back_classic' ELSE card_back END WHERE id = $1`, [id, itemId]);
     }
@@ -225,7 +235,7 @@ export function createAdminApi(db, lobby, wrap) {
   }));
   r.post('/users/:id/all-items', wrap(async req => {
     const id = userId(req);
-    for (const it of [...Object.keys(HERO_BY_ID), ...Object.keys(COSMETIC_BY_ID)])
+    for (const it of [...Object.keys(COSMETIC_BY_ID), ...ALL_PX])
       await db.query('INSERT INTO owned_items (user_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, it]);
     return { ok: true };
   }));

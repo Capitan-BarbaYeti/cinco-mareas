@@ -292,3 +292,6 @@ CREATE TABLE IF NOT EXISTS tournament_matches (
   deadline      TIMESTAMPTZ,
   UNIQUE (tournament_id, round, slot)
 );
+
+-- Tu pirata personalizable (sustituye a los héroes)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS look JSONB;
