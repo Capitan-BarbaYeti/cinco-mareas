@@ -20,10 +20,22 @@ export async function renderPlay(root) {
     clear(pub).append(h('h2', 'Partida pública'));
     if (q.searching) {
       const el = h('b', '0 s');
-      const upd = () => { el.textContent = `${Math.floor((Date.now() - (q.since || Date.now())) / 1000)} s`; };
+      const offer = h('div.queue-offer', { hidden: true },
+        h('p', '🌊 Ahora mismo no hay más piratas buscando. ¿Te echas una partida contra un bot mientras tanto? (Dejarás de buscar; puedes volver luego.)'),
+        h('div.row.wrap', ...[['bot_borrachos', '⭐ Fácil'], ['bot_niebla', '⭐⭐⭐ Media'], ['bot_tormenta', '⭐⭐⭐⭐ Difícil']].map(([id, label]) =>
+          h('button.btn.small.gold', { onclick: e => busy(e.target, async () => {
+            await request('queue:leave');
+            const r = await request('bot:start', { crewId: id }); if (!r.ok) toast(r.error, 'error');
+          }) }, label))));
+      const upd = () => {
+        const secs = Math.floor((Date.now() - (q.since || Date.now())) / 1000);
+        el.textContent = `${secs} s`;
+        offer.hidden = secs < 30;
+      };
       upd(); tick = setInterval(upd, 1000);
       pub.append(h('div.searching', h('div.spinner', { 'aria-hidden': 'true' }), h('p', 'Buscando un rival… ', el)),
         h('p.muted.small', 'Te emparejaremos con el siguiente pirata disponible. Puedes navegar por los menús mientras tanto.'),
+        offer,
         h('button.btn', { onclick: e => busy(e.target, async () => { const r = await request('queue:leave'); if (!r.ok) toast(r.error, 'error'); }) }, 'Cancelar búsqueda'));
     } else {
       pub.append(h('p', 'Enfréntate a otro jugador real elegido automáticamente.'),
@@ -105,7 +117,7 @@ export async function renderPlay(root) {
       h('div.crew-act', h('div.crew-prize', `+${bi.rewards[c.id] ?? 0} ●`),
         h('button.btn.gold', { onclick: e => busy(e.target, async () => { const r = await request('bot:start', { crewId: c.id }); if (!r.ok) toast(r.error, 'error'); }) }, 'Zarpar'))))));
 
-  clear(root).append(h('div.play', h('h1.title.sm', '¡A las armas!'), h('div.grid2', pub, priv),
+  clear(root).append(h('div.play', h('div.row.spread', h('h1.title.sm', '¡A las armas!'), h('button.btn.small', { onclick: () => import('../tutorial.js').then(m => m.startTutorial()) }, store.me?.profile?.tutorialDone ? '🦜 Repetir tutorial' : '🦜 Tutorial (🎁 cofre gratis)')), h('div.grid2', pub, priv),
     h('section.panel.row.spread', h('div', h('h2', '🏆 Torneos'), h('p.muted.small', 'Oficiales con entrada gratis, o crea el tuyo para tus amigos con premio, inscripción… o solo por la gloria.')), h('a.btn.gold', { href: '#/torneos' }, 'Ver torneos')),
     bots,
     h('section.panel.rules-mini', h('h2', 'Cómo se juega'),

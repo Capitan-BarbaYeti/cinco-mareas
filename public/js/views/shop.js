@@ -1,6 +1,7 @@
 import { store, h, clear, api, toast, cardEl, confirmBox, modal, busy, refreshMe, pirateHtml } from '../core.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, RARITY_LABEL, RARITIES } from '/shared/cards.js';
 import { artImg } from '../art.js';
+import { SFX } from '../sfx.js';
 
 export async function renderShop(root) {
   let [{ shop }, { collection }] = await Promise.all([api('/shop'), api('/collection'), refreshMe({ maxAge: 5000 })]);
@@ -14,7 +15,7 @@ export async function renderShop(root) {
       await refreshMe();
       coinsEl.textContent = String(store.me.profile.coins);
       if (kind === 'chest') await openChest(itemId, r.granted, collection);
-      else toast(`Comprado: ${name}.`);
+      else { toast(`Comprado: ${name}.`); SFX.coins(); }
       shop = (await api('/shop')).shop;
       collection = (await api('/collection')).collection;
       draw();
@@ -56,7 +57,7 @@ export async function renderShop(root) {
 // Las cartas normales salen primero y lo especial al final. Si dentro hay algo
 // raro o mejor, el cofre brilla del color de la mejor carta mientras tiembla.
 const GLOW = { rara: '#4aa0ff', epica: '#b070ff', legendaria: '#ffcc33' };
-function openChest(chestId, granted, collectionBefore) {
+export function openChest(chestId, granted, collectionBefore) {
   const rank = id => RARITIES.indexOf(CARD_BY_ID[id].rarity);
   const cards = [...granted].sort((a, b) => rank(a) - rank(b));
   const best = CARD_BY_ID[cards[cards.length - 1]].rarity;

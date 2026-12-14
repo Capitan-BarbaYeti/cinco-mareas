@@ -15,6 +15,9 @@ import { renderShop } from './views/shop.js';
 import { renderSeason } from './views/season.js';
 import { renderTournaments } from './views/tournaments.js';
 import { renderPirate } from './views/pirate.js';
+import { renderSpectate } from './views/spectate.js';
+import { helpButton, maybeAutoHelp } from './help.js';
+import { sfx, SFX } from './sfx.js';
 import { renderFriends } from './views/friends.js';
 import { renderMatch } from './views/match.js';
 import { renderAdmin } from './views/admin.js';
@@ -33,6 +36,7 @@ const ROUTES = {
   amigos: { label: 'Amigos', icon: 'hook', render: renderFriends },
   mensajes: { label: 'Mensajes', icon: 'parrot', render: renderMessages },
   pirata: { label: 'Mi pirata', icon: 'skull', render: renderPirate, hidden: true },
+  ver: { label: 'En directo', icon: 'skull', render: renderSpectate, hidden: true },
   admin: { label: 'Admin', icon: 'compass', render: renderAdmin, adminOnly: true },
 };
 
@@ -135,7 +139,9 @@ async function openProfile() {
       h('a.btn.gold', { href: '#/pirata', onclick: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) }, '✎ Personalizar mi pirata')),
     h('h3', 'Dorso de carta'), pick(COSMETICS.map(x => ({ value: x.id, locked: !owned.has(x.id), title: x.name })), 'cardBack',
       x => h('div.cardback.back-' + COSMETICS.find(c => c.id === x.value).style)),
+    isInstalled() ? null : h('button.btn.gold', { onclick: installApp }, '📲 Instalar como aplicación'),
     h('label.check', animToggle, ' Animaciones de combate'),
+    h('label', 'Efectos de sonido', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: sfx.volume, oninput: e => { sfx.volume = Number(e.target.value); SFX.slash(2); } })),
     h('label', 'Volumen de la música', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: music.volume, oninput: e => { music.volume = Number(e.target.value); } })),
     h('p.muted', `Pirata desde ${new Date(p.createdAt).toLocaleDateString('es-ES')}`));
   const r = await modal(`Perfil de ${p.username}`, body, [{ label: 'Cerrar sesión', value: 'logout', danger: true }, { label: 'Cancelar', value: null }, { label: 'Guardar', value: 'save', primary: true }]);
@@ -183,7 +189,9 @@ async function route() {
   if (seq !== navSeq) { try { c?.(); } catch {} page.remove(); return; } // ya se fue a otra pestaña
   cleanup = c;
   for (const el of [...main.children]) if (el !== page) el.remove();
+  const hb = helpButton(name); if (hb) page.prepend(hb);
   page.hidden = false;
+  maybeAutoHelp(name);
   if (viewCache.size > 12) viewCache.delete(viewCache.keys().next().value);
   main.focus({ preventScroll: true });
   if (!prewarmed) { prewarmed = true; setTimeout(prewarm, 1500); }
@@ -223,6 +231,20 @@ async function start() {
     }
   }
   route();
+}
+
+// Instalar como aplicación (móvil y ordenador)
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') toast('¡Instalada! Búscala en tu pantalla de inicio.'); installEvt = null; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  modal('Instalar Cinco Mareas', h('div',
+    ios ? h('p', 'En iPhone/iPad, con Safari: pulsa el botón ', h('b', 'Compartir'), ' (el cuadrado con la flecha) y luego ', h('b', '«Añadir a pantalla de inicio»'), '.')
+        : h('p', 'En el menú del navegador (⋮), elige ', h('b', '«Instalar aplicación»'), ' o ', h('b', '«Añadir a pantalla de inicio»'), '.'),
+    h('p.small.muted', 'Tendrás el icono de Cinco Mareas como una aplicación más, a pantalla completa.')));
 }
 
 window.addEventListener('hashchange', route);

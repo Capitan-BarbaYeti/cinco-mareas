@@ -1,6 +1,7 @@
 // Pantalla de partida: preparación simultánea, revelación y reproducción del combate.
 // El navegador NO decide nada: valida para avisar, pero el resultado lo calcula el servidor.
 import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, pirateArt, avatarEl, prefs, refreshMe } from '../core.js';
+import { SFX } from '../sfx.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
 import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev } from '../offline.js';
@@ -264,7 +265,7 @@ export function renderMatch(root) {
   function place(L, pos) {
     if (!selected) return;
     // Si se coloca delante en un carril con una carta pendiente delante, esta pasa detrás.
-    pending.push({ uid: selected, lane: L, pos });
+    pending.push({ uid: selected, lane: L, pos }); SFX.card();
     const r = applyPlacements(view.me.board, pending, handCard);
     if (!r.ok) { pending.pop(); toast(r.reason, 'error'); }
     selected = null;
@@ -285,6 +286,7 @@ export function renderMatch(root) {
     const btn = e.currentTarget;
     const v = applyPlacements(view.me.board, pending, handCard);
     if (!v.ok) return toast(v.reason, 'error');
+    SFX.confirm();
     if (!pending.length && view.me.hand.length && !(await confirmBox('Confirmar sin cartas', 'No has colocado ninguna carta nueva. ¿Confirmar igualmente?', 'Confirmar'))) return;
     btn.disabled = true;
     const r = await send('match:confirm', { matchId: view.matchId, placements: pending.map(({ uid, lane, pos }) => ({ uid, lane, pos })) });
@@ -368,7 +370,7 @@ export function renderMatch(root) {
     view.phase = 'combat';
     disp = { hp: view.you === 0 ? [view.me.hp, view.opp.hp] : [view.opp.hp, view.me.hp], lanes: c.revealed.map(side => side.map(l => l.map(u => ({ ...u })))) };
     for (const side of c.revealed) for (const l of side) for (const u of l) nameOf[u.uid] = u.cardId;
-    banner('¡Formaciones reveladas!', 1400);
+    banner('¡Formaciones reveladas!', 1400); if (!skip) SFX.reveal();
     addLog('Se revelan las formaciones.', 'reveal');
     const newOpp = c.revealed[1 - c.you].flat().filter(u => u.isNew).length;
     addLog(`${view.opp.username} despliega ${newOpp} carta(s) nueva(s).`);
@@ -385,11 +387,11 @@ export function renderMatch(root) {
           await wait(350); break;
         case 'buff':
           addLog(e.bond ? `${cap(label(e.src, e.side))} se crece con su compinche: +${e.amount} de ataque.` : `${cap(label(e.src, e.side))} arenga a su compañero ${unitName(e.target)}: +${e.amount} de ataque.`);
-          if (!skip) flash(e.target, 'buffed', `+${e.amount}⚔`); await wait(350); break;
+          if (!skip) { flash(e.target, 'buffed', `+${e.amount}⚔`); SFX.buff(); } await wait(350); break;
         case 'heal': {
           const u = findUnit(e.side, e.target); if (u) u.hp = e.hpAfter;
           addLog(`${cap(label(e.src, e.side))} cura ${e.amount} a ${unitName(e.target)}.`);
-          if (!skip) { renderBoard(); flash(e.target, 'healed', `+${e.amount}❤`); } await wait(350); break;
+          if (!skip) { renderBoard(); flash(e.target, 'healed', `+${e.amount}❤`); SFX.heal(); } await wait(350); break;
         }
         case 'hit': {
           const who = cap(label(e.src, e.side));
@@ -398,11 +400,11 @@ export function renderMatch(root) {
           if (e.target === 'hero') {
             disp.hp[e.targetSide] = e.heroHp;
             addLog(`${who} golpea ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe de ' + view.opp.username}: −${e.dmg}${e.raid ? ' (Saqueo)' : ''}${tag}.`, e.targetSide === view.you ? 'bad' : 'good');
-            if (!skip) { renderBars(); spot(e.src, 'hero', e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, 'attacking'); flashHero(e.targetSide, `−${e.dmg}`); }
+            if (!skip) { renderBars(); spot(e.src, 'hero', e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, 'attacking'); flashHero(e.targetSide, `−${e.dmg}`); (e.mortar || e.broadside || e.grapeshot) ? SFX.cannon() : SFX.heroHit(); }
           } else {
             const u = findUnit(e.targetSide, e.target); if (u) u.hp = e.hpAfter;
             addLog(`${who} golpea a ${label(e.target, e.targetSide)}: −${e.dmg}${tag}.`);
-            if (!skip) { renderBoard(); spot(e.src, e.target, e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, ranged ? 'shooting' : 'attacking'); flash(e.target, 'damaged', `−${e.dmg}`); }
+            if (!skip) { renderBoard(); spot(e.src, e.target, e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, ranged ? 'shooting' : 'attacking'); flash(e.target, 'damaged', `−${e.dmg}`); (e.mortar || e.broadside || e.grapeshot) ? SFX.cannon() : SFX.slash(e.dmg); }
           }
           await wait(ranged ? 620 : 560); break;
         }
@@ -500,7 +502,7 @@ export function renderMatch(root) {
           if (!skip) { renderBars(); flashHero(e.side, `+${e.amount}❤`); } await wait(420); break;
         case 'death':
           addLog(`☠ ${cap(label(e.uid, e.side))}: eliminado.`, 'death');
-          if (!skip) flash(e.uid, 'dying');
+          if (!skip) { flash(e.uid, 'dying'); SFX.death(); }
           await wait(450);
           disp.lanes[e.side].forEach((l, i) => { const k = l.findIndex(u => u.uid === e.uid); if (k >= 0) removedAt[e.uid] = { lane: i, pos: k }; });
           disp.lanes[e.side] = disp.lanes[e.side].map(l => l.filter(u => u.uid !== e.uid));
@@ -508,7 +510,7 @@ export function renderMatch(root) {
         case 'deathblast':
           disp.hp[e.targetSide] = e.heroHp;
           addLog(`💥 La Pólvora de ${label(e.uid, e.side)} inflige ${e.dmg} ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe de ' + view.opp.username}.`, e.targetSide === view.you ? 'bad' : 'good');
-          if (!skip) { renderBars(); flashHero(e.targetSide, `−${e.dmg}`); } await wait(500); break;
+          if (!skip) { renderBars(); flashHero(e.targetSide, `−${e.dmg}`); SFX.cannon(); } await wait(500); break;
         case 'shift':
           addLog(`${cap(label(e.uid, e.side))} avanza a primera línea.`);
           if (!skip) renderBoard(); await wait(250); break;
@@ -545,6 +547,7 @@ export function renderMatch(root) {
     const rematchDev = wasOffline ? currentDev() : null;
     if (wasOffline) setTimeout(leaveOffline, 0);
     const title = o.result === 'win' ? '¡VICTORIA!' : o.result === 'loss' ? 'Derrota' : 'Empate';
+    if (o.result === 'win') SFX.win(); else if (o.result === 'loss') SFX.lose();
     const rw = o.reward;
     let rank = '';
     if (o.mode === 'public' && rw && rw.before && rw.after) {

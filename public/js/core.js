@@ -85,6 +85,7 @@ export function connectSocket() {
   socket.on('match:combat', d => emitLocal('match:combat', d));
   socket.on('match:over', d => emitLocal('match:over', d));
   socket.on('match:emote', d => emitLocal('match:emote', d));
+  for (const ev of ['spect:state', 'spect:combat', 'spect:over']) socket.on(ev, d => emitLocal(ev, d));
   socket.on('match:chat', d => emitLocal('match:chat', d));
   socket.on('chat:message', m => {
     const mine = m.from === store.me?.profile?.id;
@@ -96,6 +97,7 @@ export function connectSocket() {
   });
   socket.on('trade:update', d => emitLocal('trade:update', d));
   socket.on('tournament:update', d => emitLocal('tournament:update', d));
+  socket.on('missions:update', d => emitLocal('missions:update', d));
   socket.on('announce', a => { store.announcement = a; emitLocal('announce', a); if (a?.text) toast(`📢 ${a.text}`); });
   socket.on('maintenance', m => { store.maintenance = m; emitLocal('maintenance', m); if (m?.on) toast(`🔧 ${m.message}`, 'error'); else toast('🔧 Mantenimiento terminado. ¡A jugar!'); });
   socket.on('friends:changed', () => emitLocal('friends', null));

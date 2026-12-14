@@ -92,11 +92,11 @@ export async function getOwnedItems(db, userId) {
 
 export async function getProfile(db, userId) {
   const u = await db.one(
-    `SELECT id, username, email, google_sub IS NOT NULL AS google, avatar, hero_id, card_back, look, coins, active_deck_id, created_at FROM users WHERE id = $1`, [userId]);
+    `SELECT id, username, email, google_sub IS NOT NULL AS google, avatar, hero_id, card_back, look, coins, active_deck_id, created_at, tutorial_done_at FROM users WHERE id = $1`, [userId]);
   if (!u) throw new HttpError(404, 'Cuenta no encontrada.');
   const owned = await getOwnedItems(db, userId);
   return {
-    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back, look: normalizeLook(u.look),
+    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back, look: normalizeLook(u.look), tutorialDone: !!u.tutorial_done_at,
     coins: u.coins, activeDeckId: u.active_deck_id, createdAt: u.created_at, owned, isAdmin: isAdmin(u), google: u.google, email: u.email,
   };
 }

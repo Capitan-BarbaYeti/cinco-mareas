@@ -11,11 +11,12 @@ let current = null; // { match, crewId }
 
 // dev (solo panel de administrador): { myHp, botHp, energy, allCards, passiveBot, revealBot, handSize }
 export async function startBotMatch(crewId, dev = null) {
-  const crew = CREW_BY_ID[crewId];
+  const crew = typeof crewId === 'object' ? crewId : CREW_BY_ID[crewId];
   if (!crew) throw new Error('Tripulación desconocida.');
+  crewId = crew.id;
   if (current && current.match.phase !== 'over') current.match.finish(1, 'surrender');
   let deck = STARTER_DECK;
-  try {
+  if (!dev?.starterDeck) try {
     const d = await api('/decks');
     const active = d.decks.find(x => x.active && x.valid);
     if (active) deck = active.cards;

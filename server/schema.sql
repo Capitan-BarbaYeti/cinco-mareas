@@ -296,3 +296,16 @@ CREATE TABLE IF NOT EXISTS tournament_matches (
 -- Tu pirata personalizable (sustituye a los héroes)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS look JSONB;
 ALTER TABLE users ALTER COLUMN avatar SET DEFAULT 'pirate';
+
+-- Tutorial inicial (premio: un Cofre del Náufrago, una sola vez)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tutorial_done_at TIMESTAMPTZ;
+
+-- Misiones diarias y premio por entrar cada día
+CREATE TABLE IF NOT EXISTS daily_missions (
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day      DATE NOT NULL,
+  missions JSONB NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_claim_day DATE;

@@ -101,3 +101,16 @@ export async function buy(db, userId, kind, itemId) {
     throw new HttpError(400, 'Tipo de compra desconocido.');
   });
 }
+
+// Premio del tutorial inicial: un Cofre del Náufrago gratis, una sola vez por cuenta.
+export async function completeTutorial(db, userId) {
+  return db.tx(async t => {
+    const u = await t.one('UPDATE users SET tutorial_done_at = now() WHERE id = $1 AND tutorial_done_at IS NULL RETURNING id', [userId]);
+    if (!u) return { granted: null, already: true };
+    const chest = GAME_CONFIG.economy.chests.find(c => c.id === 'chest_naufrago');
+    const granted = rollChest(chest).map(c => c.id);
+    for (const id of granted) await addCard(t, userId, id);
+    await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, 0, 'tutorial_cofre', $2)`, [userId, JSON.stringify({ chest: chest.id, granted })]);
+    return { granted, chest: chest.id };
+  });
+}

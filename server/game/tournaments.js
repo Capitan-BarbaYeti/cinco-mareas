@@ -10,6 +10,7 @@ import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { HttpError } from '../errors.js';
 import { areFriends, friendIds } from '../services/friends.js';
+import * as missions from '../services/missions.js';
 
 const TC = () => GAME_CONFIG.tournaments;
 const nextPow2 = n => { let p = 2; while (p < n) p *= 2; return p; };
@@ -275,6 +276,7 @@ export class Tournaments {
       onEnd: async (match) => {
         await this.db.query(`UPDATE matches SET winner = $2, reason = $3, rounds = $4, final_hp = $5, ended_at = now() WHERE id = $1`,
           [match.id, match.winner, match.reason, match.rounds, JSON.stringify(match.finalHp)]);
+        match.userIds.forEach((u, i) => missions.track(this.db, this.lobby, u, { mode: 'tournament', won: match.winner === i, stats: match.stats?.[i], rounds: match.rounds }).catch(() => {}));
         await this.serial(() => this.report(m.id, match));
         return {};
       },

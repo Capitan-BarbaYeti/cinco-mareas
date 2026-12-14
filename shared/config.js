@@ -88,6 +88,21 @@ export const GAME_CONFIG = {
   },
 
   // Invitaciones: quien trae a un amigo cobra cuando este juega 1 partida competitiva o 3 contra bots.
+  // Misiones diarias (3 al día, se renuevan a medianoche de España) y premio por entrar cada día.
+  missions: {
+    perDay: 3,
+    minRounds: 2,   // las partidas de menos rondas (rendiciones rápidas) no cuentan
+    pool: [
+      { id: 'play',      text: 'Juega {n} partidas',                        n: 3,  reward: 40 },
+      { id: 'win',       text: 'Gana {n} partidas',                         n: 2,  reward: 60 },
+      { id: 'win_online',text: 'Gana {n} partida pública',                  n: 1,  reward: 80 },
+      { id: 'bot3',      text: 'Gana a un bot de 3 estrellas o más',        n: 1,  reward: 70 },
+      { id: 'deploy',    text: 'Coloca {n} cartas en el tablero',           n: 12, reward: 40 },
+      { id: 'hero_dmg',  text: 'Haz {n} de daño al capitán enemigo',        n: 25, reward: 50 },
+      { id: 'kills',     text: 'Elimina {n} personajes enemigos',           n: 8,  reward: 50 },
+    ],
+    streak: [20, 30, 40, 50, 70, 90, 150],  // día 1..7 seguidos (luego vuelve a empezar)
+  },
   referral: { reward: 100, competitiveMatches: 1, botMatches: 3, minRounds: 2, maxRewarded: 50 },
 
   // Recompensas de progreso de temporada (por puntos de clasificación).

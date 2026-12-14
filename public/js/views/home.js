@@ -1,7 +1,9 @@
 import { artImg } from '../art.js';
 import { CARD_BY_ID } from '/shared/cards.js';
-import { store, h, clear, on, refreshMe, request, toast, timeLeft, avatarEl, pirateArt, respondInvite, api, rankEmblem } from '../core.js';
+import { store, h, clear, on, refreshMe, request, toast, timeLeft, avatarEl, pirateArt, respondInvite, api, rankEmblem, busy } from '../core.js';
 import { officialTournamentsPanel } from './tournaments.js';
+import { offerTutorial, startTutorial } from '../tutorial.js';
+import { SFX } from '../sfx.js';
 
 export async function renderHome(root) {
   await refreshMe({ maxAge: 3000 });
@@ -40,8 +42,9 @@ export async function renderHome(root) {
     if (!fr.friends.length) friendsBox.append(h('li.muted', 'Aún no tienes amigos. ', h('a', { href: '#/amigos' }, 'Añade alguno')));
     for (const f of fr.friends.slice(0, 8)) {
       friendsBox.append(h('li', h('span.dot' + (f.online ? '.on' : '')), avatarEl(f.avatar, 26), h('span.fname', f.username),
-        h('span.muted.small', f.online ? 'Conectado' : 'Desconectado'),
-        f.online ? h('button.btn.small', { onclick: async () => {
+        h('span.muted.small', f.playing ? '⚔ Jugando' : f.online ? 'Conectado' : 'Desconectado'),
+        f.playing ? h('a.btn.small.gold', { href: '#/ver/' + f.id }, '👁 Ver') : null,
+        f.online && !f.playing ? h('button.btn.small', { onclick: async () => {
           const r = await request('invite:send', { userId: f.id });
           if (r.ok) { toast(`Invitación enviada a ${f.username}. Sala ${r.code}.`); location.hash = '#/jugar'; } else toast(r.error, 'error');
         } }, 'Invitar') : null));
@@ -64,6 +67,10 @@ export async function renderHome(root) {
   const onlineEl = h('p.muted.small');
   const updOnline = () => { onlineEl.textContent = store.online != null ? `${store.online} pirata(s) conectado(s) ahora mismo.` : ''; };
   updOnline(); offs.push(on('online', updOnline));
+  const dailySlot = h('div.daily-slot');
+  const drawDaily = () => clear(dailySlot).append(dailyPanel(store.me, () => refreshMe().then(drawDaily)));
+  drawDaily();
+  offs.push(on('missions:update', () => refreshMe().then(drawDaily).catch(() => {})));
   const tourSlot = h('div.tour-slot');
   officialTournamentsPanel().then(el => { if (el) tourSlot.append(el); });
   offs.push(on('tournament:update', () => officialTournamentsPanel().then(el => { clear(tourSlot); if (el) tourSlot.append(el); })));
@@ -85,6 +92,7 @@ export async function renderHome(root) {
           h('a.btn', { href: '#/jugar' }, 'Unirse con código'),
           h('a.btn', { href: '#/coleccion' }, 'Mi mazo')),
         onlineEl)),
+    dailySlot,
     h('section.panel', h('h2', 'Avisos'), notif),
     h('section.panel', h('h2', me.season.name), h('p', 'Termina en ', seasonTimer),
       mult !== 1 ? h('p.mult-banner', `Multiplicador de recompensas activo: x${Math.round(mult * 100) / 100}`) : h('p.muted', 'Sin multiplicadores activos.'),
@@ -92,6 +100,8 @@ export async function renderHome(root) {
       h('h3', 'Eventos'), h('ul.events', events)),
     h('section.panel', h('h2', 'Amigos'), friendsBox, h('a.btn.small', { href: '#/amigos' }, 'Gestionar amigos')),
     referralPanel(me)));
+  let offered = false; try { offered = localStorage.getItem('cm_tut_offered') === '1'; } catch {}
+  if (!p.tutorialDone && !offered && !store.offline) setTimeout(() => { if (location.hash === '' || location.hash === '#/inicio') offerTutorial(); }, 600);
   return () => offs.forEach(f => f());
 }
 
@@ -111,4 +121,31 @@ function referralPanel(me) {
     h('div.row.newmsg', input, h('button.btn.gold.small', { onclick: copy }, 'Copiar'),
       navigator.share ? h('button.btn.small', { onclick: () => navigator.share({ title: 'Cinco Mareas', text: '¡Únete a mi tripulación en Cinco Mareas!', url: link }).catch(() => {}) }, 'Compartir') : null),
     h('p.small.muted', `Han entrado con tu enlace: ${r.invited} · ya han cumplido: ${r.rewarded} · has ganado: ${r.earned} ●`));
+}
+
+// Misiones de hoy y premio por entrar cada día.
+function dailyPanel(me, reload) {
+  const d = me.daily;
+  if (!d) return null;
+  const st = d.streak;
+  const days = h('div.streak-days', st.table.map((c, i) => {
+    const n = i + 1, cur = ((st.nextDay - 1) % st.table.length) + 1;
+    const got = st.claimedToday ? n <= cur : n < cur;
+    return h('div.sd' + (got ? '.got' : '') + (!st.claimedToday && n === cur ? '.now' : ''), h('span.small', `Día ${n}`), h('b', `${c} ●`));
+  }));
+  return h('section.panel.daily',
+    h('div.row.spread', h('h2', '📅 Hoy'), h('span.small.muted', 'Se renueva a medianoche')),
+    h('div.streak', h('div.row.spread', h('b', st.claimedToday ? `🔥 Racha: ${st.streak} día(s) seguidos` : '🎁 Premio por entrar hoy'),
+      st.claimedToday ? h('span.tag.gold', '✔ Recogido') : h('button.btn.gold.small', { onclick: e => busy(e.target, async () => {
+        const r = await api('/streak/claim', { method: 'POST' }); toast(`+${r.reward} doblones (día ${r.day} seguido)`); SFX.coins(); reload();
+      }) }, `Recoger ${st.reward} ●`)), days,
+      h('p.small.muted', 'Entra cada día seguido para que el premio suba. Si fallas un día, vuelve al día 1.')),
+    h('h3', 'Misiones'),
+    h('ul.missions', d.missions.map((m, i) => h('li' + (m.claimed ? '.claimed' : m.done ? '.done' : ''),
+      h('div.m-text', h('span', m.text), h('span.small.muted', `${Math.min(m.progress, m.n)}/${m.n}`)),
+      h('div.m-bar', h('div', { style: { width: Math.round(100 * Math.min(1, m.progress / m.n)) + '%' } })),
+      m.claimed ? h('span.tag', '✔') : m.done ? h('button.btn.gold.small', { onclick: e => busy(e.target, async () => {
+        const r = await api(`/missions/${i}/claim`, { method: 'POST' }); toast(`+${r.reward} doblones`); SFX.coins(); reload();
+      }) }, `Recoger ${m.reward} ●`) : h('span.small.reward', `${m.reward} ●`)))),
+    h('p.small.muted', 'Cuentan las partidas online, contra bots y de torneo de 2 rondas o más.'));
 }

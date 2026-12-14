@@ -25,7 +25,8 @@ export async function renderFriends(root) {
       fr.outgoing.length ? h('section.panel', h('h2', 'Solicitudes enviadas'), h('ul.friendlist', fr.outgoing.map(p => h('li', avatarEl(p.avatar, 26), h('span.fname', p.username), h('span.muted.small', 'Pendiente'))))) : null,
       h('section.panel', h('h2', `Amigos (${fr.friends.length})`),
         fr.friends.length ? h('ul.friendlist', fr.friends.map(f => h('li',
-          h('span.dot' + (f.online ? '.on' : '')), avatarEl(f.avatar, 26), h('b.fname', f.username), h('span.muted.small', f.online ? 'Conectado' : 'Desconectado'),
+          h('span.dot' + (f.online ? '.on' : '')), avatarEl(f.avatar, 26), h('b.fname', f.username), h('span.muted.small', f.playing ? '⚔ Jugando' : f.online ? 'Conectado' : 'Desconectado'),
+          f.playing ? h('a.btn.small.gold', { href: '#/ver/' + f.id, title: `Ver la partida de ${f.username}` }, '👁 Ver partida') : null,
           h('a.btn.small', { href: '#/mensajes/' + f.id, title: `Escribir a ${f.username}` }, '✉ Mensaje'),
           f.online ? h('button.btn.small.gold', { onclick: e => busy(e.target, async () => {
             const r = await request('invite:send', { userId: f.id });

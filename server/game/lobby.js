@@ -2,6 +2,7 @@
 // TIEMPO REAL: presencia, emparejamiento público, salas privadas,
 // invitaciones y partidas. Todo validado aquí, en el servidor.
 // ============================================================
+import * as missions from '../services/missions.js';
 import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { Match } from './match.js';
@@ -142,6 +143,8 @@ export class Lobby {
       if (!m) return { ok: false, error: 'Partida no encontrada.' };
       return m.emote(userId, String(d.emote || ''));
     });
+    on('match:watch', async d => this.watch(userId, Number(d.userId)));
+    on('match:unwatch', () => { this.unwatch(userId); return { ok: true }; });
     on('match:state', d => {
       const m = this.matchOf(userId, d.matchId);
       if (!m) return { ok: false, error: 'No estás en ninguna partida activa.' };
@@ -151,6 +154,7 @@ export class Lobby {
     socket.on('disconnect', () => {
       set.delete(socket);
       if (set.size > 0) return;
+      this.unwatch(userId);
       this.notifyFriends(userId);
       this.broadcastCount();
       this.leaveQueue(userId);
@@ -381,7 +385,7 @@ export class Lobby {
       ],
       hooks: {
         send: (to, ev, payload) => {
-          if (to !== BOT) return this.send(to, ev, payload);
+          if (to !== BOT) { this.relay(match, to, ev, payload); return this.send(to, ev, payload); }
           if (ev === 'match:state' && payload.phase === 'prep' && !payload.me.confirmed) {
             const round = payload.round;
             later(700 + Math.random() * 1400, () => {
@@ -402,6 +406,7 @@ export class Lobby {
         onEnd: async (m) => {
           const result = m.winner === null ? 'draw' : m.winner === 0 ? 'win' : 'loss';
           const rw = await recordBotMatch(this.db, { id: m.id, userId, crewId, result, reason: m.reason, rounds: m.rounds });
+          missions.track(this.db, this, userId, { mode: 'bot', won: result === 'win', crewId, stats: m.stats?.[0], rounds: m.rounds }).catch(e => console.error('[misiones]', e));
           this.payReferral(userId);
           return { [userId]: { result, granted: rw.coins > 0, coins: rw.totalCoins,
             reward: { coins: rw.coins, formula: rw.formula, multipliers: rw.multipliers || [], rankPoints: 0, limitReached: rw.limitReached, remainingToday: rw.remainingToday } } };
@@ -435,10 +440,11 @@ export class Lobby {
       players: userIds.map((u, i) => ({ userId: u, username: decks[i].username, avatar: decks[i].avatar,
         heroId: decks[i].heroId, look: decks[i].look, cardBack: decks[i].cardBack, deck: decks[i].cards })),
       hooks: {
-        send: (u, ev, p) => this.send(u, ev, p),
+        send: (u, ev, p) => { this.send(u, ev, p); this.relay(match, u, ev, p); },
         onEnd: opts.onEnd || (async (m) => {
           const r = await recordMatchEnd(this.db, m);
           if (mode === 'public') for (const u of m.userIds) this.payReferral(u);
+          m.userIds.forEach((u, i) => missions.track(this.db, this, u, { mode, won: m.winner === i, stats: m.stats?.[i], rounds: m.rounds }).catch(e => console.error('[misiones]', e)));
           return r;
         }),
         onClosed: (m) => {
@@ -460,5 +466,34 @@ export class Lobby {
     match.start();
     for (const u of userIds) if (!this.isOnline(u)) match.disconnected(u);
     return { ok: true, matchId: match.id };
+  }
+
+  // ---------- Espectadores: ver en directo la partida de un amigo ----------
+  async watch(userId, friendId) {
+    if (!Number.isInteger(friendId)) return { ok: false, error: 'Pirata no válido.' };
+    if (!(await areFriends(this.db, userId, friendId))) return { ok: false, error: 'Solo puedes ver partidas de tus amigos.' };
+    const match = this.matches.get(this.userMatch.get(friendId));
+    if (!match || match.phase === 'over') return { ok: false, error: 'Tu amigo no está jugando ahora mismo.' };
+    if (match.userIds.includes(userId)) return { ok: false, error: '¡Estás jugando tú en esa partida!' };
+    this.unwatch(userId);
+    if (!this.spectators) this.spectators = new Map();
+    if (!this.spectators.has(match.id)) this.spectators.set(match.id, new Set());
+    this.spectators.get(match.id).add(userId);
+    return { ok: true, view: match.spectatorView(), friendSide: match.userIds.indexOf(friendId) };
+  }
+  unwatch(userId) {
+    for (const [id, set] of this.spectators || []) { set.delete(userId); if (!set.size) this.spectators.delete(id); }
+  }
+  // Reenvía a los espectadores lo público de la partida (una vez por evento, usando al jugador 0).
+  relay(match, to, ev, payload) {
+    const set = this.spectators?.get(match?.id);
+    if (!set?.size || to !== match.userIds[0]) return;
+    const out = ev === 'match:state' ? ['spect:state', match.spectatorView()]
+      : ev === 'match:combat' ? ['spect:combat', { matchId: match.id, round: payload.round, revealed: payload.revealed, events: payload.events, heroHp: payload.heroHp }]
+      : ev === 'match:over' ? ['spect:over', { matchId: match.id, winner: match.result?.winner ?? null, reason: match.result?.reason, names: match.players.map(p => p.username) }]
+      : null;
+    if (!out) return;
+    for (const u of set) this.send(u, out[0], out[1]);
+    if (ev === 'match:over') this.spectators.delete(match.id);
   }
 }

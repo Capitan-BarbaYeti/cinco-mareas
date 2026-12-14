@@ -12,6 +12,7 @@ import * as friends from './services/friends.js';
 import * as chat from './services/chat.js';
 import * as progress from './services/progress.js';
 import * as trade from './services/trade.js';
+import * as missions from './services/missions.js';
 import { rankInfo } from '../shared/ranks.js';
 import { GHOST_RANK } from '../shared/pirate.js';
 import { GAME_CONFIG } from '../shared/config.js';
@@ -57,10 +58,11 @@ export function createApi(db, lobby) {
     const uid = req.user.id;
     // Todo lo que no depende de otra cosa se pide a la vez (antes iba en fila y tardaba).
     await trade.unlockPortraits(db, uid);
-    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday] = await Promise.all([
-      accounts.getProfile(db, uid), seasons.seasonOverview(db, uid), friends.listFriends(db, uid, lobby.isOnline), lobby.listInvites(uid),
+    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday, dailyMissions, streak] = await Promise.all([
+      accounts.getProfile(db, uid), seasons.seasonOverview(db, uid), friends.listFriends(db, uid, lobby.isOnline, id => lobby.userMatch.has(id)), lobby.listInvites(uid),
       coll.listDecks(db, uid), seasons.unseenPayouts(db, uid), trade.listPortraits(db, uid), coll.getCollection(db, uid),
       progress.ensureRefCode(db, uid), progress.referralStats(db, uid), progress.botRewardsToday(db, uid),
+      missions.today(db, uid), missions.streakInfo(db, uid),
     ]);
     // Piel «Capitán Fantasma»: se gana al llegar al rango y se queda para siempre.
     if (rankInfo(ov.me.points).index >= GHOST_RANK && !profile.owned.includes('px:piel:fantasma')) {
@@ -83,8 +85,12 @@ export function createApi(db, lobby) {
       referral: { code: refCode, ...refStats },
       bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: botsToday },
       inMatch: lobby.userMatch.get(uid) || null,
+      daily: { missions: dailyMissions, streak },
     };
   }));
+  r.post('/missions/:idx/claim', auth, wrap(async req => ({ ok: true, ...(await missions.claim(db, req.user.id, Number(req.params.idx))) })));
+  r.post('/streak/claim', auth, wrap(async req => ({ ok: true, ...(await missions.claimStreak(db, req.user.id)) })));
+  r.post('/tutorial/complete', auth, wrap(async req => ({ ok: true, ...(await shop.completeTutorial(db, req.user.id)) })));
   r.put('/me', auth, wrap(async req => ({ ok: true, profile: await accounts.updateProfile(db, req.user.id, req.body || {}) })));
 
   // Colección y mazos
@@ -139,7 +145,7 @@ export function createApi(db, lobby) {
   r.get('/matches', auth, wrap(async req => ({ ok: true, matches: await seasons.matchHistory(db, req.user.id) })));
 
   // Amigos
-  r.get('/friends', auth, wrap(async req => ({ ok: true, ...(await friends.listFriends(db, req.user.id, lobby.isOnline)) })));
+  r.get('/friends', auth, wrap(async req => ({ ok: true, ...(await friends.listFriends(db, req.user.id, lobby.isOnline, id => lobby.userMatch.has(id))) })));
   r.post('/friends/request', auth, wrap(async req => {
     const out = await friends.sendRequest(db, req.user.id, req.body?.username);
     lobby.send(out.targetId, 'friends:changed', {});

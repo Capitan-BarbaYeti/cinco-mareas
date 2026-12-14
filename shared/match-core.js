@@ -147,6 +147,7 @@ export class Match {
     this.phase = 'combat'; // bloquea cualquier cambio y una segunda resolución
     this.clearTimers();
     const round = this.round;
+    const deployed = this.players.map(p => (p.pending.placedUids || []).length);
     for (const p of this.players) {
       const placed = new Set(p.pending.placedUids);
       p.hand = p.hand.filter(c => !placed.has(c.uid));
@@ -157,7 +158,7 @@ export class Match {
     const outcome = checkOutcome(this.players.map(p => p.hp), round, this.cfg);
     const summary = {
       round,
-      damageToHero: [0, 0], kills: [0, 0],
+      damageToHero: [0, 0], kills: [0, 0], deployed,
     };
     for (const e of events) {
       if (e.t === 'hit' && e.target === 'hero') summary.damageToHero[e.targetSide] += e.dmg;
@@ -241,7 +242,7 @@ export class Match {
     let rewards = {};
     try {
       rewards = await this.hooks.onEnd({ id: this.id, userIds: this.userIds, winner, reason, rounds: this.round,
-        finalHp: this.players.map(p => p.hp) }) || {};
+        finalHp: this.players.map(p => p.hp), stats: this.stats() }) || {};
     } catch (e) {
       console.error('[match] error guardando el resultado', e);
     }
@@ -261,6 +262,13 @@ export class Match {
   }
 
   // Vista personalizada: solo lo que este jugador tiene derecho a ver.
+  // Estadísticas de cada jugador (para las misiones diarias)
+  stats() {
+    return this.players.map((p, i) => this.log.reduce((acc, r) => {
+      acc.deployed += r.deployed?.[i] || 0; acc.heroDmg += r.damageToHero?.[1 - i] || 0; acc.kills += r.kills?.[i] || 0; return acc;
+    }, { deployed: 0, heroDmg: 0, kills: 0 }));
+  }
+
   viewFor(userId) {
     const i = this.indexOf(userId);
     const me = this.players[i], op = this.players[1 - i];
@@ -282,6 +290,16 @@ export class Match {
         handCount: op.hand.length, pileCount: op.pile.length,
         confirmed: op.confirmed, connected: op.connected,
       },
+      result: this.result,
+    };
+  }
+
+  // Lo que ve un espectador: solo lo público (nunca manos ni formaciones sin revelar).
+  spectatorView() {
+    return {
+      matchId: this.id, mode: this.mode, round: this.round, phase: this.phase, deadline: this.deadline, serverNow: Date.now(),
+      sides: this.players.map(p => ({ username: p.username, avatar: p.avatar, look: p.look, hp: p.hp, maxHp: p.maxHp,
+        board: p.board.map(l => l.map(publicUnit)), handCount: p.hand.length, confirmed: p.confirmed })),
       result: this.result,
     };
   }
