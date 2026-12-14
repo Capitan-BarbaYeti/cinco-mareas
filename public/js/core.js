@@ -237,6 +237,7 @@ export function cardDetail(cardId, extra) {
       h('p', h('b', 'BFF: '), c.bff ? 'Sí — puede compartir carril con otro personaje.' : 'No — necesita un compañero con BFF para compartir carril.'),
       c.abilities.length ? h('ul', c.abilities.map(a => h('li', abilityText(a)))) : h('p', 'Sin habilidades especiales.'),
       h('p.muted', h('i', c.desc)),
+      h('button.btn.small', { onclick: () => import('./sfx.js').then(m => { m.cardVoice(cardId, 'place'); setTimeout(() => m.cardVoice(cardId, 'attack'), 450); }) }, '▶ Oír su sonido'),
       extra || null)));
 }
 

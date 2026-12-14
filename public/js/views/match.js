@@ -1,7 +1,7 @@
 // Pantalla de partida: preparación simultánea, revelación y reproducción del combate.
 // El navegador NO decide nada: valida para avisar, pero el resultado lo calcula el servidor.
 import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, pirateArt, avatarEl, prefs, refreshMe } from '../core.js';
-import { SFX } from '../sfx.js';
+import { SFX, cardVoice } from '../sfx.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
 import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev } from '../offline.js';
@@ -265,7 +265,7 @@ export function renderMatch(root) {
   function place(L, pos) {
     if (!selected) return;
     // Si se coloca delante en un carril con una carta pendiente delante, esta pasa detrás.
-    pending.push({ uid: selected, lane: L, pos }); SFX.card();
+    cardVoice(handCard(selected)?.cardId, 'place'); pending.push({ uid: selected, lane: L, pos });
     const r = applyPlacements(view.me.board, pending, handCard);
     if (!r.ok) { pending.pop(); toast(r.reason, 'error'); }
     selected = null;
@@ -395,16 +395,16 @@ export function renderMatch(root) {
         }
         case 'hit': {
           const who = cap(label(e.src, e.side));
-          const tag = e.dodged ? ' (¡lo esquiva!)' : e.mortar ? ' (Mortero)' : e.broadside ? ' (Andanada)' : e.cleave ? ' (Barrido)' : e.grapeshot ? ' (Metralla)' : e.pierce ? ' (Arpón)' : e.execute ? ' (Verdugo)' : e.step === 'ambush' ? ' (Emboscada)' : e.step === 'double' ? ' (segundo golpe)' : '';
+          const tag = e.dodged ? ' (¡lo esquiva!)' : e.mortar ? ' (Mortero)' : e.broadside ? ' (Andanada)' : e.cleave ? ' (Barrido)' : e.grapeshot ? ' (Metralla)' : e.pierce ? ' (Arpón)' : e.execute ? ' (Verdugo)' : e.step === 'ambush' ? ' (Emboscada)' : e.sapper ? ' (Petardo)' : e.step === 'double' ? ' (segundo golpe)' : '';
           const ranged = e.srcLane != null && e.srcLane !== e.lane;
           if (e.target === 'hero') {
             disp.hp[e.targetSide] = e.heroHp;
             addLog(`${who} golpea ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe de ' + view.opp.username}: −${e.dmg}${e.raid ? ' (Saqueo)' : ''}${tag}.`, e.targetSide === view.you ? 'bad' : 'good');
-            if (!skip) { renderBars(); spot(e.src, 'hero', e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, 'attacking'); flashHero(e.targetSide, `−${e.dmg}`); (e.mortar || e.broadside || e.grapeshot) ? SFX.cannon() : SFX.heroHit(); }
+            if (!skip) { renderBars(); spot(e.src, 'hero', e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, 'attacking'); flashHero(e.targetSide, `−${e.dmg}`); cardVoice(nameOf[e.src] || findUnit(e.side, e.src)?.cardId, 'attack', e.dmg); SFX.heroHit(); }
           } else {
             const u = findUnit(e.targetSide, e.target); if (u) u.hp = e.hpAfter;
             addLog(`${who} golpea a ${label(e.target, e.targetSide)}: −${e.dmg}${tag}.`);
-            if (!skip) { renderBoard(); spot(e.src, e.target, e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, ranged ? 'shooting' : 'attacking'); flash(e.target, 'damaged', `−${e.dmg}`); (e.mortar || e.broadside || e.grapeshot) ? SFX.cannon() : SFX.slash(e.dmg); }
+            if (!skip) { renderBoard(); spot(e.src, e.target, e.targetSide, { lane: ranged ? e.lane : null }); flash(e.src, ranged ? 'shooting' : 'attacking'); flash(e.target, 'damaged', `−${e.dmg}`); cardVoice(nameOf[e.src] || findUnit(e.side, e.src)?.cardId, 'attack', e.dmg); }
           }
           await wait(ranged ? 620 : 560); break;
         }
@@ -511,6 +511,19 @@ export function renderMatch(root) {
           disp.hp[e.targetSide] = e.heroHp;
           addLog(`💥 La Pólvora de ${label(e.uid, e.side)} inflige ${e.dmg} ${e.targetSide === view.you ? 'a tu héroe' : 'al héroe de ' + view.opp.username}.`, e.targetSide === view.you ? 'bad' : 'good');
           if (!skip) { renderBars(); flashHero(e.targetSide, `−${e.dmg}`); SFX.cannon(); } await wait(500); break;
+        case 'pull': case 'push': {
+          const from = e.t === 'pull' ? e.from : e.lane, to = e.t === 'pull' ? e.lane : e.to;
+          const lanes = disp.lanes[e.targetSide];
+          let moved = null;
+          lanes[from] = lanes[from].filter(u => { if (u.uid === e.target) { moved = u; return false; } return true; });
+          if (moved) { moved.hp = e.hpAfter; lanes[to] = e.t === 'push' && e.back ? [...lanes[to], moved] : [moved, ...lanes[to]]; }
+          const who = cap(label(e.uid, e.side)), vict = label(e.target, e.targetSide);
+          addLog(e.t === 'pull'
+            ? `🪝 ${who} arrastra a ${vict} del carril ${from + 1} al ${to + 1}${e.dmg ? ` (−${e.dmg})` : ''}.`
+            : `💨 ${who} empuja a ${vict} al carril ${to + 1}${e.dmg ? ` (−${e.dmg})` : ''}.`);
+          if (!skip) { renderBoard(); flash(e.target, 'damaged', e.dmg ? `−${e.dmg}` : (e.t === 'pull' ? '🪝' : '💨')); SFX.move(e.t); if (e.t === 'pull') banner('¡Arrastrado!', 800); else banner('¡Empujón!', 800); }
+          await wait(800); break;
+        }
         case 'shift':
           addLog(`${cap(label(e.uid, e.side))} avanza a primera línea.`);
           if (!skip) renderBoard(); await wait(250); break;

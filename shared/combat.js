@@ -21,6 +21,7 @@
 //  3. Final de ronda: Veneno, Crecimiento y Ron.
 // ============================================================
 import { GAME_CONFIG } from './config.js';
+import { canJoinLane } from './formation.js';
 import { abilityValue, CARDS, CARD_BY_ID } from './cards.js';
 
 function ab(u, key) { return abilityValue(u, key); }
@@ -45,6 +46,8 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
 
   // 0) Escolta
   const guardOf = {};
+  const computeGuards = () => {
+  for (const k of Object.keys(guardOf)) delete guardOf[k];
   for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) {
     const lane = sides[s].lanes[L];
     if (lane.length < 2) continue;
@@ -53,6 +56,8 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
       if (g) guardOf[lane[1 - i].uid] = (guardOf[lane[1 - i].uid] || 0) + g;
     }
   }
+  };
+  computeGuards();
 
   const healHero = (s, n) => {
     const max = sides[s].maxHp ?? Infinity;
@@ -243,6 +248,69 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
     // 2) Aplicar todos a la vez.
     applyHits(L, hits);
   };
+
+  // ---- Al entrar: Arrastrar, Empujar y Petardo (antes de todo lo demás) ----
+  // Se resuelven por carriles de izquierda a derecha; en cada carril, el bando
+  // que empieza se sortea. Ancla: no se puede mover.
+  {
+    const movers = [];
+    for (let L = 0; L < NL; L++) {
+      const order = rng() < 0.5 ? [0, 1] : [1, 0];
+      for (const s of order) for (const u of sides[s].lanes[L]) {
+        if (!u.isNew) continue;
+        for (const key of ['pull', 'push', 'sapper']) if (u.abilities?.some(a => a.key === key)) movers.push({ u, s, key });
+      }
+    }
+    const hurt = (victim, e, by, s, n, L) => {
+      if (!n) return;
+      victim.hp -= n;
+      if (victim.hp <= 0) victim.killedBy = { uid: by.uid, side: s };
+      return n;
+    };
+    const touched = new Set();
+    for (const { u, s, key } of movers) {
+      const loc = where.get(u.uid);
+      if (!loc || !isAlive(u)) continue;
+      const L = loc.L, e = 1 - s, n = ab(u, key);
+      if (key === 'sapper') {
+        const t = frontOf(e, L);
+        if (!t) continue;
+        unitStrike(u, s, t, e, n, { lane: L, step: 'sapper', flags: { sapper: true } });
+        touched.add(L);
+        continue;
+      }
+      if (key === 'pull') {
+        if (sides[e].lanes[L].some(isAlive)) continue; // tiene a alguien delante
+        const cand = [L - 1, L + 1].filter(X => X >= 0 && X < NL).map(X => ({ X, t: frontOf(e, X) })).filter(c => c.t && !ab(c.t, 'anchor'));
+        if (!cand.length) continue;
+        const { X, t } = cand[Math.floor(rng() * cand.length)];
+        sides[e].lanes[X] = sides[e].lanes[X].filter(x => x !== t);
+        sides[e].lanes[L] = [t, ...sides[e].lanes[L].filter(isAlive)];
+        where.set(t.uid, { s: e, L });
+        const dmg = hurt(t, e, u, s, n, L) || 0;
+        events.push({ t: 'pull', side: s, uid: u.uid, lane: L, targetSide: e, target: t.uid, from: X, dmg, hpAfter: t.hp });
+        touched.add(L); touched.add(X);
+      } else if (key === 'push') {
+        const t = frontOf(e, L);
+        if (!t || ab(t, 'anchor')) continue;
+        const dirs = [L - 1, L + 1].filter(X => X >= 0 && X < NL && canJoinLane(sides[e].lanes[X].filter(isAlive), t, cfg));
+        if (!dirs.length) continue;
+        const X = dirs[Math.floor(rng() * dirs.length)];
+        sides[e].lanes[L] = sides[e].lanes[L].filter(x => x !== t);
+        const dest = sides[e].lanes[X].filter(isAlive);
+        sides[e].lanes[X] = dest.length ? [...dest, t] : [t];
+        where.set(t.uid, { s: e, L: X });
+        const dmg = hurt(t, e, u, s, n, X) || 0;
+        events.push({ t: 'push', side: s, uid: u.uid, lane: L, targetSide: e, target: t.uid, to: X, back: dest.length > 0, dmg, hpAfter: t.hp });
+        touched.add(L); touched.add(X);
+      }
+    }
+    if (touched.size) {
+      removeDead([...touched]);
+      for (const L of touched) compact(L);
+      computeGuards();
+    }
+  }
 
   // Desembarco: los recién llegados golpean al héroe enemigo antes del combate
   for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) for (const u of sides[s].lanes[L]) {

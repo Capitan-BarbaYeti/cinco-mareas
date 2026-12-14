@@ -2,7 +2,7 @@
 // vida y registro del combate). Las cartas en la mano nunca se ven.
 import { h, clear, on, request, cardEl, avatarEl, pirateArt, toast } from '../core.js';
 import { CARD_BY_ID } from '/shared/cards.js';
-import { SFX } from '../sfx.js';
+import { SFX, cardVoice } from '../sfx.js';
 
 const PHASE = { prep: 'Preparando formaciones…', reveal: 'Revelando…', combat: 'Combate', over: 'Partida terminada' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -22,6 +22,7 @@ export async function renderSpectate(root) {
   const status = h('div.spec-status');
   const log = h('div.spec-log');
   const addLog = (t, cls = '') => { log.prepend(h('div.small' + (cls ? '.' + cls : ''), t)); while (log.children.length > 60) log.lastChild.remove(); };
+  const cardOf = (side, uid, lanes) => { for (const l of lanes[side]) { const u = l.find(x => x.uid === uid); if (u) return u.cardId; } return null; };
   const name = (side, uid, lanes) => { for (const l of lanes[side]) { const u = l.find(x => x.uid === uid); if (u) return CARD_BY_ID[u.cardId]?.name || 'alguien'; } return 'alguien'; };
 
   function drawBars(hp = view.sides.map(s => s.hp)) {
@@ -52,12 +53,18 @@ export async function renderSpectate(root) {
     for (const e of c.events) {
       if (!alive) return;
       if (e.t === 'hit') {
-        if (e.target === 'hero') { hp[e.targetSide] = e.heroHp; addLog(`${name(e.side, e.src, lanes)} golpea al capitán de ${view.sides[e.targetSide].username}: −${e.dmg}`); SFX.heroHit(); drawBars(hp); }
-        else { for (const l of lanes[e.targetSide]) { const u = l.find(x => x.uid === e.target); if (u) u.hp = e.hpAfter; } addLog(`${name(e.side, e.src, lanes)} golpea a ${name(e.targetSide, e.target, lanes)}: −${e.dmg}`); SFX.slash(e.dmg); drawBoard(lanes); }
+        if (e.target === 'hero') { hp[e.targetSide] = e.heroHp; addLog(`${name(e.side, e.src, lanes)} golpea al capitán de ${view.sides[e.targetSide].username}: −${e.dmg}`); cardVoice(cardOf(e.side, e.src, lanes), 'attack', e.dmg); SFX.heroHit(); drawBars(hp); }
+        else { for (const l of lanes[e.targetSide]) { const u = l.find(x => x.uid === e.target); if (u) u.hp = e.hpAfter; } addLog(`${name(e.side, e.src, lanes)} golpea a ${name(e.targetSide, e.target, lanes)}: −${e.dmg}`); cardVoice(cardOf(e.side, e.src, lanes), 'attack', e.dmg); drawBoard(lanes); }
         await sleep(450);
       } else if (e.t === 'death') {
         addLog(`☠ ${name(e.side, e.uid, lanes)} cae.`, 'death'); SFX.death();
         lanes[e.side] = lanes[e.side].map(l => l.filter(u => u.uid !== e.uid)); drawBoard(lanes); await sleep(350);
+      } else if (e.t === 'pull' || e.t === 'push') {
+        const from = e.t === 'pull' ? e.from : e.lane, to = e.t === 'pull' ? e.lane : e.to, L2 = lanes[e.targetSide];
+        let mv = null; L2[from] = L2[from].filter(u => { if (u.uid === e.target) { mv = u; return false; } return true; });
+        if (mv) { mv.hp = e.hpAfter; L2[to] = e.t === 'push' && e.back ? [...L2[to], mv] : [mv, ...L2[to]]; }
+        addLog(`${e.t === 'pull' ? '🪝' : '💨'} ${name(e.side, e.uid, lanes)} ${e.t === 'pull' ? 'arrastra' : 'empuja'} a ${mv ? CARD_BY_ID[mv.cardId]?.name : 'alguien'} al carril ${to + 1}`);
+        SFX.move(e.t); drawBoard(lanes); await sleep(600);
       } else if (e.t === 'deathblast') { hp[e.targetSide] = e.heroHp; SFX.cannon(); drawBars(hp); await sleep(400); }
       else if (e.t === 'end') { addLog(`Fin de la ronda: ${view.sides[0].username} ${e.heroHp[0]} · ${view.sides[1].username} ${e.heroHp[1]}`, 'round'); }
     }

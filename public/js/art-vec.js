@@ -221,7 +221,7 @@ export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk', crop =
   }
   if (o.ghost) fig = `<g opacity=".93">${fig}</g><path d="M30 30 q-6 12 0 22 M90 32 q6 12 0 24 M44 100 q-4 10 2 20 M78 102 q4 8 -2 18" stroke="#a8f0d0" stroke-width="2" fill="none" opacity=".7"/>`;
   body += fig;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop ? '18 8 84 84' : '0 0 120 120'}" width="${size}" height="${size}">${body}</svg>`;
 }
 // ---------- objetos ----------
 const PROPS = {
@@ -595,6 +595,72 @@ const ART2 = {
 };
 Object.assign(ART, ART2);
 
+// ---- Expansión "Garfios y Galernas" ----
+const PROPS3 = {
+  grapple: `<path d="M118 4 Q96 40 88 84" fill="none" stroke="#8a6a3a" stroke-width="2.4" stroke-dasharray="3 2"/><path d="M110 14 l8 -8 M110 14 l-2 -10 M110 14 l10 2" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M110 14 l8 -8 M110 14 l-2 -10 M110 14 l10 2" stroke="${P.steel}" stroke-width="3" stroke-linecap="round"/><path d="M82 120 L88 86 L96 88 L92 120Z" fill="#c48e66" ${st(1.8)}/>`,
+  rod: `<path d="M96 120 L110 8" stroke="#4a3020" stroke-width="4" stroke-linecap="round"/><path d="M110 8 Q118 40 112 70" fill="none" stroke="#d8d4c8" stroke-width="1"/><path d="M112 70 q-6 6 0 10 q4 2 4 -3" fill="none" stroke="${P.steel}" stroke-width="2"/><circle cx="18" cy="40" r="6" fill="#a8f0d0" opacity=".5"/><circle cx="26" cy="28" r="3.5" fill="#a8f0d0" opacity=".45"/><circle cx="14" cy="22" r="2" fill="#a8f0d0" opacity=".4"/>`,
+  whirl: `<path d="M8 100 Q20 76 44 84 Q64 92 56 106 Q48 116 34 108" fill="none" stroke="#7ad0d0" stroke-width="3"/><path d="M14 92 Q24 70 50 76" fill="none" stroke="#a8f0e8" stroke-width="2" opacity=".7"/><path d="M84 30 Q100 18 112 30 Q118 44 104 48 Q94 50 96 40" fill="none" stroke="#7ad0d0" stroke-width="3"/>`,
+  ram: `<path d="M70 104 L118 92 L118 108 L72 116Z" fill="#6a4a2a" ${st(2)}/><path d="M108 90 L120 88 L120 112 L108 110Z" fill="${P.steelD}" ${st(1.6)}/><path d="M80 102 L84 114 M94 98 L98 110" stroke="${INK}" stroke-width="1.6"/>`,
+  wind: `<path d="M4 30 Q30 24 48 32 M2 44 Q26 40 40 46 M6 58 Q22 56 32 60" fill="none" stroke="#e8f0f0" stroke-width="2.4" opacity=".75" stroke-linecap="round"/><path d="M48 32 q8 4 4 10 q-4 4 -8 0" fill="none" stroke="#e8f0f0" stroke-width="2.4" opacity=".75"/>`,
+  anchor: `<g transform="translate(96 92)"><path d="M0 -24 V22 M-10 -14 H10" ${st(4)}/><path d="M0 -24 V22 M-10 -14 H10" stroke="#6a6a6a" stroke-width="2.4"/><circle cx="0" cy="-28" r="4" fill="none" ${st(3)}/><path d="M-16 8 Q-14 24 0 24 Q14 24 16 8" fill="none" ${st(4)}/><path d="M-16 8 Q-14 24 0 24 Q14 24 16 8" fill="none" stroke="#6a6a6a" stroke-width="2.4"/><path d="M-20 10 l4 -6 l3 6z M20 10 l-4 -6 l-3 6z" fill="#6a6a6a" ${st(1)}/></g>`,
+  chainarm: `<path d="M20 120 Q24 96 40 90" fill="none" stroke="#7a7a7a" stroke-width="3" stroke-dasharray="4 2"/>`,
+  firecracker: `<path d="M86 118 L98 82 L106 84 L96 120Z" fill="#b03a2a" ${st(1.8)}/><path d="M98 82 L106 84" stroke="${P.bone}" stroke-width="3"/><path d="M102 83 Q104 74 110 72" fill="none" stroke="${INK}" stroke-width="1.4"/><path d="M110 72 l4 -6 l1 6 l5 -2 l-4 5 l5 3 l-6 0z" fill="#ffd25a" ${st(.8)}/>`,
+  bomb: `<circle cx="98" cy="100" r="14" fill="#2a2a2a" ${st(2)}/><path d="M92 92 q3 -3 6 -2" stroke="#6a6a6a" stroke-width="2" fill="none"/><path d="M104 88 L108 80" stroke="#8a6a3a" stroke-width="2.6"/><path d="M108 80 l4 -7 l1 6 l6 -2 l-4 5 l5 3 l-6 1z" fill="#ffb03a" ${st(.8)}/>`,
+  pot: `<path d="M74 96 L112 96 L108 120 L78 120Z" fill="#3a3a3a" ${st(2)}/><path d="M72 94 H114" ${st(3)}/><path d="M80 90 q4 -8 0 -14 M92 90 q4 -10 0 -18 M104 90 q4 -8 0 -14" fill="none" stroke="#d8d4c8" stroke-width="1.8" opacity=".7"/><path d="M110 90 L96 60" stroke="#6a4a2a" stroke-width="3"/>`,
+  bloodhand: `<path d="M84 120 L88 96 Q96 90 104 96 L108 120Z" fill="#c48e66" ${st(1.8)}/><path d="M88 100 L104 102" stroke="${P.blood2}" stroke-width="2.4"/><path d="M98 104 l-1 6 M94 104 l0 4" stroke="${P.blood2}" stroke-width="1.4"/>`,
+  musket: `<path d="M70 120 L116 20" stroke="#5a3a20" stroke-width="5" stroke-linecap="round"/><path d="M104 46 L118 14" stroke="${P.steelD}" stroke-width="3.4" stroke-linecap="round"/><path d="M110 18 l6 -4" stroke="#d8d4c8" stroke-width="2" opacity=".6"/>`,
+  coins: `<g>${[[88, 108], [100, 104], [94, 96], [108, 112], [82, 114]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="4" fill="${P.gold}" ${st(1.1)}/><path d="M${x - 2} ${y} h4" stroke="#7a5a1a" stroke-width="1"/>`).join('')}</g><path d="M14 104 L34 100 L36 116 L16 118Z" fill="#e2d2a2" ${st(1.4)}/><path d="M18 106 h12 M18 110 h10" stroke="${INK}" stroke-width=".8"/>`,
+  harpoonbig: `<path d="M100 120 L112 10" stroke="#5a3a20" stroke-width="5" stroke-linecap="round"/><path d="M112 4 l-10 14 l7 1 l-3 12 l13 -18z" fill="${P.steel}" ${st(1.6)}/><path d="M6 104 Q20 96 30 104" fill="none" stroke="#2a4a5a" stroke-width="10" stroke-linecap="round"/>`,
+};
+const SUBJ3 = {
+  gull: () => `<path d="M10 112 h60" stroke="#3a2618" stroke-width="5" stroke-linecap="round"/>
+    <path d="M40 110 Q30 84 44 68 Q56 56 70 64 Q82 72 76 92 Q70 106 60 110Z" fill="#ecebe4" ${st(2.2)}/>
+    <path d="M66 62 Q82 72 76 92 Q70 106 60 110 L56 110 Q70 90 64 70Z" fill="#b8bcb6"/>
+    <path d="M60 70 Q88 40 112 50 Q96 56 92 70 Q80 66 66 78Z" fill="#9aa4a8" ${st(2)}/><path d="M92 62 Q102 52 112 50" fill="none" stroke="${INK}" stroke-width="3"/>
+    <path d="M50 78 Q20 52 8 62 Q24 66 26 80 Q36 76 46 86Z" fill="#9aa4a8" ${st(2)}/>
+    <path d="M60 66 Q66 50 80 52 Q90 56 86 68 Q80 76 68 74Z" fill="#ecebe4" ${st(2)}/>
+    <path d="M86 60 L104 64 L86 68Z" fill="#e8b84a" ${st(1.4)}/><circle cx="104" cy="64" r="1.4" fill="${P.blood2}"/>
+    <circle cx="78" cy="60" r="2.6" fill="${INK}"/><circle cx="79" cy="59" r=".8" fill="#fff"/><path d="M73 55 L83 57" stroke="${INK}" stroke-width="2"/>
+    <path d="M90 74 L106 70 L104 80Z" fill="#c8a050" ${st(1.2)}/><path d="M94 74 l8 -2" stroke="#8a6a2a" stroke-width="1"/>
+    <path d="M52 110 l-6 6 M60 110 l2 7" stroke="#e8a04a" stroke-width="2.4"/>`,
+  figurehead: () => `<path d="M30 120 Q20 70 40 40 Q56 20 76 26 Q96 34 92 60 Q90 90 100 120Z" fill="#8a5a32" ${st(2.4)}/>
+    <path d="M76 26 Q96 34 92 60 Q90 90 100 120 L84 120 Q78 84 80 56 Q82 36 76 26Z" fill="#5a3a20"/>
+    <path d="M40 40 Q38 20 60 14 Q84 12 88 34 Q72 22 56 28 Q44 34 40 40Z" fill="#6a4426" ${st(2)}/>
+    <path d="M36 50 Q30 70 36 90 M42 60 Q38 78 44 96" fill="none" stroke="#4a2e18" stroke-width="2"/>
+    <path d="M50 48 L58 46 L56 52 L50 52Z M66 46 L74 48 L74 52 L68 52Z" fill="#c8ffd8" ${st(1)}/><circle cx="54" cy="49" r="1.4" fill="${INK}"/><circle cx="70" cy="49" r="1.4" fill="${INK}"/>
+    <path d="M60 50 L64 62 L58 64" fill="none" stroke="#4a2e18" stroke-width="2"/>
+    <path d="M52 70 Q62 66 72 70 Q66 76 62 76 Q56 76 52 70Z" fill="#2a1208" ${st(1.4)}/><path d="M55 70 l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3" stroke="#e3d4ae" stroke-width="1" fill="none"/>
+    <path d="M44 84 Q60 92 80 84 L82 96 Q60 104 42 96Z" fill="${P.gold}" ${st(1.6)}/>
+    <path d="M30 100 l-8 -4 M28 108 l-10 0 M96 100 l8 -4 M98 108 l10 0" stroke="${P.blood2}" stroke-width="2"/>
+    <circle cx="60" cy="50" r="40" fill="#a8f0d0" opacity=".08"/>`,
+  twincannon: () => SUBJ.cannon().replace(/<\/svg>/, '') + `<g transform="translate(10 -22) scale(.85)" opacity=".95">${SUBJ.cannon()}</g><path d="M104 30 q10 -6 6 -16 M96 26 q12 -10 4 -20" fill="none" stroke="#d8d4c8" stroke-width="2" opacity=".6"/>`,
+  abyssal: () => SUBJ.kraken().replace(/#6a3446/g, '#1e4a5a').replace(/#3a1a26/g, '#0e2a34').replace(/#5a2a3a/g, '#1a5a6a').replace(/#9a6a7a/g, '#4a8a9a').replace(/#c49aa0/g, '#7ae0d0').replace(/#d6b04a/g, '#7af0c8') +
+    `<path d="M40 18 L46 2 L52 16 L60 0 L68 16 L74 2 L80 18" fill="${P.gold}" ${st(1.6)}/><circle cx="60" cy="60" r="56" fill="#7ae0d0" opacity=".06"/>`,
+};
+const ART3 = {
+  grappler:    { scene: 'dusk',  draw: id => brute({ skin: '#b8865e', coat: '#4a3a2a', shirt: '#d8c9a2', hat: 'bandana', hatC: '#2a4a6a', hair: true, hairC: '#3a2414', mouth: 'smirk', brow: 'scowl', face: 'gaunt', nose: 'crooked', strap: true, earring: true, stubble: true, beard: 'stubble' }, id) + PROPS3.grapple },
+  soulfisher:  { scene: 'fog',   draw: id => brute({ skin: '#a8a898', coat: '#2a3a3a', shirt: '#6a7a6a', hat: 'hood', hatC: '#24363a', beard: 'long', beardC: '#c8c8b8', mouth: 'grim', brow: 'scowl', eye: '#7ae0d0', face: 'gaunt', nose: 'beak', old: true, sick: true }, id) + PROPS3.rod },
+  whirlwitch:  { scene: 'deep',  draw: id => brute({ fem: true, skin: '#a8c0b0', coat: '#1e3a4a', shirt: '#7ad0d0', hat: false, longHair: true, hairC: '#1a4a5a', mouth: 'smirk', brow: 'mad', eye: '#a8f0e8', face: 'gaunt', nose: 'beak', chain: true, earring: true, warpaint: '#2a6a7a', rim: '#7ae0d0' }, id) + PROPS3.whirl },
+  abyssal:     { scene: 'deep',  draw: () => SUBJ3.abyssal() },
+  ram:         { scene: 'ember', draw: id => brute({ skin: '#b07a52', coat: '#4a2a1a', shirt: false, hat: 'skullcap', hatC: '#5a2a1a', bald: false, mouth: 'roar', brow: 'mad', bloodshot: true, face: 'wide', nose: 'broken', scars: ['brow'], tattoo: true, stubble: true, beard: 'stubble' }, id) + PROPS3.ram },
+  bull:        { scene: 'dusk',  draw: id => brute({ skin: '#8a5a3a', coat: '#6a5a3a', shirt: false, bald: true, beard: 'full', beardC: '#1a120c', mouth: 'roar', brow: 'mad', face: 'wide', nose: 'broken', noseRing: true, earTorn: true, tattoo: true, strap: true }, id) + `<path d="M30 34 Q18 24 22 10 Q30 22 40 30Z M90 34 Q102 24 98 10 Q90 22 80 30Z" fill="#e3d4ae" ${st(1.6)}/>` },
+  galeforce:   { scene: 'storm', draw: id => brute({ fem: true, skin: '#c89a78', coat: '#1c2a48', shirt: '#e0d0a8', hat: 'tricorn', hatC: '#1a1a2a', emblem: false, longHair: true, hairC: '#e8e4d8', mouth: 'smirk', brow: 'scowl', eye: '#5a8aaa', face: 'gaunt', nose: 'beak', epaulettes: true, chain: true, scars: ['cheek'] }, id) + PROPS3.wind + PROPS.cutlass },
+  anchorman:   { scene: 'storm', draw: id => brute({ skin: '#b8865e', coat: '#a89a7c', shirt: '#2a3448', hat: 'cap', hatC: '#22283a', beard: 'full', beardC: '#5a3a20', mouth: 'grim', brow: 'scowl', face: 'wide', nose: 'broken', tattoo: true }, id) + `<path d="M24 108 h72 M22 114 h76" stroke="#2a3448" stroke-width="3"/>` + PROPS3.anchor + PROPS3.chainarm },
+  ironbosun:   { scene: 'night', draw: id => brute({ skin: '#a87452', coat: '#3a3a40', shirt: '#7a7a7a', hat: 'bicorne', hatC: '#2a2a30', beard: 'braids', beardC: '#7a7468', mouth: 'grim', brow: 'angry', face: 'brute', nose: 'broken', epaulettes: true, scars: ['cheek'], old: true }, id) + PROPS3.anchor },
+  firecracker: { scene: 'ember', draw: id => brute({ skin: '#c8956a', coat: '#6a3a2a', shirt: '#d8c9a2', hat: 'bandana', hatC: '#c8301e', hair: true, hairC: '#2a1a10', mouth: 'sneer', goldTooth: true, brow: 'mad', face: 'gaunt', nose: 'crooked', scars: ['brow', 'cheek'], blood: true }, id) + PROPS3.firecracker },
+  sapper:      { scene: 'ember', draw: id => brute({ fem: true, skin: '#d0a07a', coat: '#4a3a2a', shirt: '#c8b890', hat: 'skullcap', hatC: '#3a3a3a', longHair: true, hairC: '#a04a1a', mouth: 'roar', brow: 'mad', bloodshot: true, face: 'gaunt', nose: 'crooked', strap: true, warpaint: '#2a2a2a' }, id) + PROPS3.bomb },
+  gull:        { scene: 'dusk',  draw: () => SUBJ3.gull() },
+  galleycook:  { scene: 'ember', draw: id => brute({ fem: true, skin: '#c48a6a', coat: '#e2d6c0', shirt: '#6a1a12', hat: 'bandana', hatC: '#e8e0d0', longHair: true, hairC: '#5a3a20', mouth: 'smirk', brow: 'scowl', face: 'wide', nose: 'crooked', earring: true }, id) + PROPS3.pot },
+  bloodbrother:{ scene: 'blood', draw: id => brute({ skin: '#b88a62', coat: '#4a1a18', shirt: '#d8c9a2', hat: 'bandana', hatC: '#141414', hair: true, hairC: '#141010', mouth: 'grim', brow: 'angry', face: 'brute', nose: 'broken', scars: ['brow'], earring: true, beard: 'goatee', beardC: '#141010' }, id) + PROPS3.bloodhand },
+  marksman:    { scene: 'night', draw: id => brute({ skin: '#c8a888', coat: '#2a3a2a', shirt: '#7a8a6a', hat: 'tricorn', hatC: '#1a2418', emblem: false, mouth: 'grim', brow: 'scowl', eye: '#4a6a4a', face: 'gaunt', nose: 'beak', patch: true, strap: true, stubble: true, beard: 'stubble' }, id) + PROPS3.musket },
+  figurehead:  { scene: 'fog',   draw: () => SUBJ3.figurehead() },
+  moneylender: { scene: 'night', draw: id => brute({ fem: true, skin: '#e0ccc0', coat: '#3a2a4a', shirt: '#d8c8a0', hat: 'tricorn', hatC: '#2a1a3a', emblem: false, longHair: true, hairC: '#c8c8c0', mouth: 'smirk', goldTooth: true, brow: 'scowl', eye: '#8a7a3a', face: 'gaunt', nose: 'beak', chain: true, earring: true, old: true }, id) + PROPS3.coins },
+  twincannon:  { scene: 'storm', draw: () => SUBJ3.twincannon() },
+  wanderer:    { scene: 'deep',  draw: id => `<circle cx="60" cy="60" r="54" fill="#7ad0b0" opacity=".1"/>` + brute({ skin: '#8aa898', coat: '#2a3a34', shirt: '#4a6a5a', hat: false, longHair: true, hairC: '#3a6a4a', beard: 'long', beardC: '#3a6a4a', mouth: 'grim', brow: 'angry', eye: '#a8f0d0', deadEye: true, face: 'gaunt', nose: 'beak', sick: true, old: true, rim: '#a8f0d0' }, id) + `<path d="M30 60 q-6 12 0 22 M90 62 q6 12 0 24" stroke="#3a8a5a" stroke-width="2.6" fill="none"/>` + PROPS.lantern },
+  whalecaptain:{ scene: 'storm', draw: id => `<path d="M0 40 Q30 10 70 16 Q110 20 120 8 L120 70 Q80 60 40 70 Q10 76 0 70Z" fill="#3a4a5a" opacity=".55"/>` + brute({ skin: '#9a6a48', coat: '#5a6a7a', shirt: '#e0d0a8', hat: 'tricorn', hatC: '#2a3a4a', beard: 'full', beardC: '#e8e4d8', mouth: 'roar', brow: 'mad', face: 'wide', nose: 'broken', epaulettes: true, chain: true, scars: ['cheek', 'brow'], old: true, earring: true }, id) + PROPS3.harpoonbig },
+};
+Object.assign(ART, ART3);
+
 export function vecSvg(key, { bg = true, size = 256 } = {}) {
   n++;
   const id = 'v' + n;
@@ -602,6 +668,6 @@ export function vecSvg(key, { bg = true, size = 256 } = {}) {
   let body = '';
   if (bg && recipe.scene) body += scene(recipe.scene, id);
   body += recipe.draw(id);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop ? '18 8 84 84' : '0 0 120 120'}" width="${size}" height="${size}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}">${body}</svg>`;
 }
 export const VEC_KEYS = Object.keys(ART);

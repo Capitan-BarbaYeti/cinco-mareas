@@ -141,6 +141,7 @@ async function openProfile() {
       x => h('div.cardback.back-' + COSMETICS.find(c => c.id === x.value).style)),
     isInstalled() ? null : h('button.btn.gold', { onclick: installApp }, '📲 Instalar como aplicación'),
     h('label.check', animToggle, ' Animaciones de combate'),
+    h('label.check', h('input', { type: 'checkbox', checked: sfx.voices, onchange: e => { sfx.voices = e.target.checked; } }), ' Sonidos propios de cada carta (loros, cañones, fantasmas…)'),
     h('label', 'Efectos de sonido', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: sfx.volume, oninput: e => { sfx.volume = Number(e.target.value); SFX.slash(2); } })),
     h('label', 'Volumen de la música', h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: music.volume, oninput: e => { music.volume = Number(e.target.value); } })),
     h('p.muted', `Pirata desde ${new Date(p.createdAt).toLocaleDateString('es-ES')}`));

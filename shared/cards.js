@@ -46,6 +46,11 @@ export const ABILITIES = {
   heroleech:    { name: 'Vampiro',     text: () => 'Cuando golpea al héroe enemigo, tu héroe se cura lo mismo.' },
   double:       { name: 'Doble golpe', text: () => 'Golpea dos veces en cada combate.' },
   net:          { name: 'Red',         text: () => 'Los personajes a los que hace daño pierden su próximo ataque.' },
+  // ---- Expansión "Garfios y Galernas" ----
+  pull:         { name: 'Arrastrar',   text: n => `Al entrar, si no tiene a nadie delante, arrastra frente a él al personaje de delante de uno de los carriles enemigos de los lados (al azar)${n ? ` y le hace ${n} de daño` : ''}.` },
+  push:         { name: 'Empujar',     text: n => `Al entrar, empuja al personaje de delante de su carril a un carril de al lado (al azar)${n ? ` y le hace ${n} de daño` : ''}. Solo mueve al de delante.` },
+  anchor:       { name: 'Ancla',       text: () => 'No puede ser arrastrado ni empujado.' },
+  sapper:       { name: 'Petardo',     text: n => `La ronda en que entra, inflige ${n} al personaje de delante enemigo de su carril.` },
 };
 
 export function abilityText(ab) {
@@ -184,6 +189,52 @@ export const CARDS = [
     art: 'dutchman', abilities: [{ key: 'revive', value: 1 }, { key: 'summon', value: 2 }], desc: 'Condenado a navegar para siempre. Y a llevarse a quien se cruce.' },
   { id: 'c_calypso',   name: 'Calypso, Señora del Mar', rarity: 'legendaria', cost: 5, atk: 3, hp: 6, bff: true, role: 'equilibrado', set: 'mareas',
     art: 'calypso', abilities: [{ key: 'landing', value: 2 }, { key: 'tavern', value: 1 }, { key: 'net', value: 1 }], desc: 'El mar le obedece. Los piratas, también, si saben lo que les conviene.' },
+  // ---- Expansión "Garfios y Galernas" ----
+  // Arrastrar (misma mecánica, distinto impacto)
+  { id: 'c_garfista',  name: 'Garfista del Muelle',   rarity: 'comun', cost: 2, atk: 2, hp: 2, bff: true, role: 'equilibrado', set: 'garfios',
+    art: 'grappler', abilities: [{ key: 'pull', value: 0 }], desc: 'Lanza el garfio a lo que se mueva. A veces es un barco; a veces, tu tío.' },
+  { id: 'c_pescalmas', name: 'Pescador de Almas',     rarity: 'rara', cost: 3, atk: 2, hp: 4, bff: false, role: 'apoyo', set: 'garfios',
+    art: 'soulfisher', abilities: [{ key: 'pull', value: 1 }, { key: 'net', value: 1 }], desc: 'Su anzuelo no pesca peces. Pesca piratas despistados.' },
+  { id: 'c_remolino',  name: 'Bruja del Remolino',    rarity: 'epica', cost: 4, atk: 3, hp: 4, bff: false, role: 'ataque', set: 'garfios',
+    art: 'whirlwitch', abilities: [{ key: 'pull', value: 2 }, { key: 'dodge', value: 1 }], desc: 'Gira el dedo y el mar gira con él. Y tú con el mar.' },
+  { id: 'c_abismo',    name: 'Señor del Abismo',      rarity: 'legendaria', cost: 5, atk: 4, hp: 7, bff: false, role: 'resistente', set: 'garfios',
+    art: 'abyssal', abilities: [{ key: 'pull', value: 3 }, { key: 'shield', value: 1 }], desc: 'Nadie que haya visto sus tentáculos ha vuelto para contarlo. Bueno, uno sí, pero sin piernas.' },
+  // Empujar
+  { id: 'c_ariete',    name: 'Ariete Humano',         rarity: 'comun', cost: 2, atk: 3, hp: 2, bff: false, role: 'ataque', set: 'garfios',
+    art: 'ram', abilities: [{ key: 'push', value: 0 }], desc: 'Primero empuja, luego pregunta. Nunca pregunta.' },
+  { id: 'c_toro',      name: 'Toro del Muelle',       rarity: 'rara', cost: 3, atk: 3, hp: 4, bff: false, role: 'resistente', set: 'garfios',
+    art: 'bull', abilities: [{ key: 'push', value: 1 }], desc: 'Carga sacos de cien kilos. Y piratas de ochenta.' },
+  { id: 'c_galerna',   name: 'Capitana Galerna',      rarity: 'epica', cost: 4, atk: 4, hp: 4, bff: false, role: 'ataque', set: 'garfios',
+    art: 'galeforce', abilities: [{ key: 'push', value: 2 }, { key: 'ambush', value: 1 }], desc: 'Llega como el viento del norte: de golpe y sin pedir permiso.' },
+  // Ancla
+  { id: 'c_anclado',   name: 'Marinero Anclado',      rarity: 'comun', cost: 2, atk: 1, hp: 5, bff: true, role: 'resistente', set: 'garfios',
+    art: 'anchorman', abilities: [{ key: 'anchor', value: 1 }, { key: 'guard', value: 1 }], desc: 'Lleva un ancla atada a la pierna. Dice que es por estilo.' },
+  { id: 'c_bosunhierro', name: 'Contramaestre de Hierro', rarity: 'rara', cost: 3, atk: 3, hp: 5, bff: false, role: 'resistente', set: 'garfios',
+    art: 'ironbosun', abilities: [{ key: 'anchor', value: 1 }, { key: 'shield', value: 1 }], desc: 'De su puesto no lo mueve ni una galerna. Lo han comprobado.' },
+  // Petardo
+  { id: 'c_petardero', name: 'Petardero',             rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'ataque', set: 'garfios',
+    art: 'firecracker', abilities: [{ key: 'sapper', value: 1 }], desc: 'Le faltan dos dedos y le sobran ganas.' },
+  { id: 'c_zapadora',  name: 'Zapadora Loca',         rarity: 'rara', cost: 3, atk: 2, hp: 3, bff: false, role: 'ataque', set: 'garfios',
+    art: 'sapper', abilities: [{ key: 'sapper', value: 3 }], desc: 'Siempre lleva la mecha encendida. Por si acaso.' },
+  // Mecánicas conocidas
+  { id: 'c_gaviota',   name: 'Gaviota Ladrona',       rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'ataque', set: 'garfios',
+    art: 'gull', abilities: [{ key: 'raid', value: 1 }, { key: 'dodge', value: 1 }], desc: 'Te roba el bocadillo, el sombrero y la dignidad.' },
+  { id: 'c_cocinera_galera', name: 'Cocinera de Galera', rarity: 'comun', cost: 2, atk: 1, hp: 4, bff: true, role: 'apoyo', set: 'garfios',
+    art: 'galleycook', abilities: [{ key: 'support_heal', value: 1 }, { key: 'regen', value: 1 }], desc: 'Su guiso cura heridas. Nadie quiere saber de qué es.' },
+  { id: 'c_hermano',   name: 'Hermano de Sangre',     rarity: 'comun', cost: 2, atk: 2, hp: 3, bff: true, role: 'ataque', set: 'garfios',
+    art: 'bloodbrother', abilities: [{ key: 'bond', value: 2 }], desc: 'Juró lealtad con un corte en la mano. Luego se le infectó.' },
+  { id: 'c_tirador',   name: 'Tirador de Cofa',       rarity: 'rara', cost: 3, atk: 3, hp: 2, bff: false, role: 'ataque', set: 'garfios',
+    art: 'marksman', abilities: [{ key: 'ambush', value: 1 }, { key: 'execute', value: 1 }], desc: 'Desde lo alto del mástil no falla. Desde abajo, tampoco.' },
+  { id: 'c_mascaron',  name: 'Mascarón Maldito',      rarity: 'rara', cost: 3, atk: 0, hp: 6, bff: true, role: 'resistente', set: 'garfios',
+    art: 'figurehead', abilities: [{ key: 'thorns', value: 2 }, { key: 'guard', value: 1 }], desc: 'Talla de madera con mirada viva. Muerde a quien la toca.' },
+  { id: 'c_usurera',   name: 'Usurera del Puerto',    rarity: 'rara', cost: 2, atk: 2, hp: 2, bff: true, role: 'apoyo', set: 'garfios',
+    art: 'moneylender', abilities: [{ key: 'plunder', value: 2 }, { key: 'heroleech', value: 1 }], desc: 'Presta al cien por cien. Cobra al doscientos.' },
+  { id: 'c_doblecanon', name: 'Cañonera Doble',       rarity: 'epica', cost: 4, atk: 3, hp: 3, bff: false, role: 'ataque', set: 'garfios',
+    art: 'twincannon', abilities: [{ key: 'double', value: 1 }, { key: 'grapeshot', value: 1 }], desc: 'Dos bocas, dos disparos, el doble de agujeros.' },
+  { id: 'c_errante',   name: 'Ahogado Errante',       rarity: 'epica', cost: 4, atk: 3, hp: 5, bff: false, role: 'resistente', set: 'garfios',
+    art: 'wanderer', abilities: [{ key: 'revive', value: 1 }, { key: 'poison', value: 1 }], desc: 'Se ahogó tres veces. Ninguna le sentó bien.' },
+  { id: 'c_ballena',   name: 'Capitán Ballena',       rarity: 'legendaria', cost: 6, atk: 6, hp: 8, bff: false, role: 'resistente', set: 'garfios',
+    art: 'whalecaptain', abilities: [{ key: 'cleave', value: 2 }, { key: 'anchor', value: 1 }], desc: 'Cazó a la ballena más grande del mar y ahora lleva su piel. Y su mal humor.' },
 ];
 
 // Fichas: aparecen durante la partida, no se coleccionan ni se compran.
