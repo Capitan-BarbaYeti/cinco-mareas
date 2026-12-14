@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { createDb } from './db.js';
 import { createApi } from './api.js';
+import { Tournaments } from './game/tournaments.js';
 import { Lobby } from './game/lobby.js';
 import { GAME_CONFIG } from '../shared/config.js';
 import { currentSeason, settleEndedSeasons } from './services/seasons.js';
@@ -30,6 +31,8 @@ export async function startServer({ port = Number(process.env.PORT || 3000), dat
   const http = createServer(app);
   const io = new Server(http, { maxHttpBufferSize: 64 * 1024, pingInterval: 10000, pingTimeout: 8000 });
   const lobby = new Lobby(io, db, cfg);
+  const tournaments = new Tournaments(db, lobby);
+  lobby.tournaments = tournaments;
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -45,8 +48,8 @@ export async function startServer({ port = Number(process.env.PORT || 3000), dat
   const actualPort = http.address().port;
   if (!quiet) console.log(`Cinco Mareas escuchando en http://localhost:${actualPort}`);
   return {
-    port: actualPort, db, io, lobby,
-    async close() { lobby.shutdown(); io.close(); await new Promise(r => http.close(r)); await db.close(); },
+    port: actualPort, db, io, lobby, tournaments,
+    async close() { tournaments.shutdown(); lobby.shutdown(); io.close(); await new Promise(r => http.close(r)); await db.close(); },
   };
 }
 

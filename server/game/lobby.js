@@ -421,7 +421,7 @@ export class Lobby {
     return { ok: true, matchId: match.id };
   }
 
-  async createMatch(userIds, mode) {
+  async createMatch(userIds, mode, opts = {}) {
     for (const u of userIds) if (this.userMatch.has(u)) return { ok: false, badUser: u, error: 'Ya estás en una partida.' };
     const decks = [];
     for (const u of userIds) {
@@ -431,16 +431,16 @@ export class Lobby {
     }
     const season = await currentSeason(this.db);
     const match = new Match({
-      mode, cfg: this.cfg,
+      mode, cfg: this.cfg, meta: opts.meta || null,
       players: userIds.map((u, i) => ({ userId: u, username: decks[i].username, avatar: decks[i].avatar,
         heroId: decks[i].heroId, cardBack: decks[i].cardBack, deck: decks[i].cards })),
       hooks: {
         send: (u, ev, p) => this.send(u, ev, p),
-        onEnd: async (m) => {
+        onEnd: opts.onEnd || (async (m) => {
           const r = await recordMatchEnd(this.db, m);
           if (mode === 'public') for (const u of m.userIds) this.payReferral(u);
           return r;
-        },
+        }),
         onClosed: (m) => {
           for (const u of m.userIds) if (this.userMatch.get(u) === m.id) this.userMatch.delete(u);
           setTimeout(() => this.matches.delete(m.id), 60_000).unref();

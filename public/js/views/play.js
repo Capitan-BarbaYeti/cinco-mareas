@@ -105,7 +105,9 @@ export async function renderPlay(root) {
       h('div.crew-act', h('div.crew-prize', `+${bi.rewards[c.id] ?? 0} ●`),
         h('button.btn.gold', { onclick: e => busy(e.target, async () => { const r = await request('bot:start', { crewId: c.id }); if (!r.ok) toast(r.error, 'error'); }) }, 'Zarpar'))))));
 
-  clear(root).append(h('div.play', h('h1.title.sm', '¡A las armas!'), h('div.grid2', pub, priv), bots,
+  clear(root).append(h('div.play', h('h1.title.sm', '¡A las armas!'), h('div.grid2', pub, priv),
+    h('section.panel.row.spread', h('div', h('h2', '🏆 Torneos'), h('p.muted.small', 'Oficiales con entrada gratis, o crea el tuyo para tus amigos con premio, inscripción… o solo por la gloria.')), h('a.btn.gold', { href: '#/torneos' }, 'Ver torneos')),
+    bots,
     h('section.panel.rules-mini', h('h2', 'Cómo se juega'),
       h('ol',
         h('li', 'Cada ronda recibes energía y cartas. Colócalas en los 5 carriles; tu rival no ve las nuevas.'),

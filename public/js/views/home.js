@@ -2,6 +2,7 @@ import { artImg } from '../art.js';
 import { CARD_BY_ID } from '/shared/cards.js';
 import { store, h, clear, on, refreshMe, request, toast, timeLeft, avatarEl, heroArt, respondInvite, api, rankEmblem } from '../core.js';
 import { HERO_BY_ID } from '/shared/cards.js';
+import { officialTournamentsPanel } from './tournaments.js';
 
 export async function renderHome(root) {
   await refreshMe();
@@ -65,7 +66,11 @@ export async function renderHome(root) {
   const onlineEl = h('p.muted.small');
   const updOnline = () => { onlineEl.textContent = store.online != null ? `${store.online} pirata(s) conectado(s) ahora mismo.` : ''; };
   updOnline(); offs.push(on('online', updOnline));
+  const tourSlot = h('div.tour-slot');
+  officialTournamentsPanel().then(el => { if (el) tourSlot.append(el); });
+  offs.push(on('tournament:update', () => officialTournamentsPanel().then(el => { clear(tourSlot); if (el) tourSlot.append(el); })));
   clear(root).append(h('div.home',
+    tourSlot,
     h('section.panel.hero-panel',
       h('div.hero-left', String(p.avatar || '').startsWith('card:') && CARD_BY_ID[p.avatar.slice(5)]
         ? h('div.home-portrait.r-' + CARD_BY_ID[p.avatar.slice(5)].rarity, { html: artImg(CARD_BY_ID[p.avatar.slice(5)].art), title: `Retrato: ${CARD_BY_ID[p.avatar.slice(5)].name}` },

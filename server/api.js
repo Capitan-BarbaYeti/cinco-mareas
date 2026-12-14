@@ -158,6 +158,30 @@ export function createApi(db, lobby) {
   r.post('/messages/:id/block', auth, wrap(async req => { await chat.setBlock(db, req.user.id, uidParam(req), !!req.body?.block); }));
   r.post('/messages/report/:msgId', auth, wrap(async req => { await chat.report(db, req.user.id, Number(req.params.msgId), req.body?.reason); }));
 
+  // Torneos
+  const T = () => lobby.tournaments;
+  const tid = req => { const id = Number(req.params.id); if (!Number.isInteger(id)) throw new HttpError(400, 'Torneo no válido.'); return id; };
+  r.get('/tournaments', auth, wrap(async req => ({ ok: true, tournaments: await T().list(req.user.id, isAdmin(req.user)),
+    config: { sizes: GAME_CONFIG.tournaments.sizes, maxEntryFee: GAME_CONFIG.tournaments.maxEntryFee, maxCreatorPrize: GAME_CONFIG.tournaments.maxCreatorPrize, roundMinutes: GAME_CONFIG.tournaments.roundMinutes, split: GAME_CONFIG.tournaments.split } })));
+  r.get('/tournaments/code/:code', auth, wrap(async req => {
+    const t = await db.one('SELECT id FROM tournaments WHERE code = $1', [String(req.params.code).toUpperCase()]);
+    if (!t) throw new HttpError(404, 'No hay ningún torneo con ese código.');
+    return { ok: true, id: t.id };
+  }));
+  r.get('/tournaments/:id', auth, wrap(async req => ({ ok: true, tournament: await T().detail(tid(req), req.user.id, isAdmin(req.user)) })));
+  r.post('/tournaments', auth, wrap(async req => ({ ok: true, ...(await T().create(req.user, isAdmin(req.user), req.body)) })));
+  r.post('/tournaments/:id/join', auth, wrap(async req => T().join(req.user, tid(req))));
+  r.post('/tournaments/:id/leave', auth, wrap(async req => T().leave(req.user, tid(req))));
+  r.post('/tournaments/:id/start', auth, wrap(async req => T().start(req.user, isAdmin(req.user), tid(req))));
+  r.post('/tournaments/:id/cancel', auth, wrap(async req => T().cancel(req.user, isAdmin(req.user), tid(req), isAdmin(req.user) && req.user.id !== (await db.one('SELECT creator_id FROM tournaments WHERE id = $1', [tid(req)]))?.creator_id ? 'cancelado por el administrador' : 'cancelado por su creador')));
+  r.post('/tournaments/:id/ready', auth, wrap(async req => T().ready(req.user, tid(req))));
+  r.post('/tournaments/:id/invite', auth, wrap(async req => {
+    const t = await T().detail(tid(req), req.user.id, isAdmin(req.user));
+    const fr = await friends.friendIds(db, req.user.id);
+    for (const f of fr) lobby.send(f, 'notice', { text: `🏆 ${req.user.username} te invita a su torneo «${t.name}» (código ${t.code}). Míralo en Torneos.` });
+    return { ok: true, sent: fr.length };
+  }));
+
   // Anuncio y mantenimiento (público para jugadores conectados)
   r.get('/status', auth, wrap(async () => ({ ok: true, announcement: announcement(), maintenance: maintenance() })));
 

@@ -12,7 +12,7 @@ const dur = s => { const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 
 const num = (v, w = '6rem', extra = {}) => h('input', { type: 'number', value: v, style: { width: w }, ...extra });
 
 const TABS = [
-  ['resumen', 'Resumen'], ['jugadores', 'Jugadores'], ['directo', 'En directo'], ['denuncias', 'Denuncias'],
+  ['resumen', 'Resumen'], ['torneos', 'Torneos'], ['jugadores', 'Jugadores'], ['directo', 'En directo'], ['denuncias', 'Denuncias'],
   ['stats', 'Estadísticas'], ['lab', 'Laboratorio'], ['pruebas', 'Pruebas'], ['registro', 'Registro y copias'],
 ];
 
@@ -37,6 +37,32 @@ export async function renderAdmin(root) {
   }
 
   // ============ RESUMEN ============
+  async function viewTorneos(box) {
+    const r = await api('/tournaments');
+    const name = h('input', { placeholder: 'Nombre del torneo oficial', maxlength: 40 });
+    const size = h('select', r.config.sizes.map(n => h('option', { value: n, selected: n === 16 }, `${n} piratas`)));
+    const prize = num(500, '7rem', { min: 0, max: 100000 });
+    const when = h('input', { type: 'datetime-local' });
+    const STATUS = { open: 'Inscripciones', running: 'En juego', finished: 'Terminado', cancelled: 'Cancelado' };
+    clear(box).append(
+      h('section.panel',
+        h('h2', '🏆 Crear torneo oficial'),
+        h('p.small.muted', `Sale en la pantalla principal de todos. Entrada gratis. El premio lo pone el juego: ${Math.round(r.config.split[0] * 100)}% al campeón y el resto al subcampeón. Si llega la hora de inicio con menos de 2 apuntados, se cancela solo.`),
+        h('div.row.wrap', name, size, h('label', 'Premio ', prize), h('label', 'Empieza ', when),
+          h('button.btn.gold', { onclick: e => busy(e.target, async () => {
+            const out = await api('/tournaments', { method: 'POST', body: { name: name.value, size: Number(size.value), prize: Number(prize.value) || 0, official: true, startsAt: when.value ? new Date(when.value).toISOString() : null } });
+            toast('Torneo oficial creado.'); location.hash = '#/torneos/' + out.id;
+          }) }, 'Crear oficial'))),
+      h('section.panel',
+        h('h2', `Todos los torneos (${r.tournaments.length})`),
+        r.tournaments.length ? h('table.admin-table',
+          h('thead', h('tr', ['Nombre', 'Tipo', 'Creador', 'Jugadores', 'Inscripción', 'Bote', 'Estado', ''].map(x => h('th', x)))),
+          h('tbody', r.tournaments.map(t => h('tr',
+            h('td', t.name), h('td', t.official ? 'OFICIAL' : t.visibility === 'friends' ? 'Amigos' : 'Público'), h('td', t.creator || '—'),
+            h('td', `${t.players}/${t.size}`), h('td', String(t.entryFee)), h('td', String(t.pool)), h('td', STATUS[t.status]),
+            h('td', h('a.btn.small', { href: '#/torneos/' + t.id }, 'Abrir')))))) : h('p.muted', 'No hay torneos.')));
+  }
+
   async function viewResumen(box) {
     const o = await api('/admin/overview');
     const c = o.counts, sy = o.system;
@@ -431,7 +457,7 @@ export async function renderAdmin(root) {
           x.detail?.body ? h('span.small', ' · ' + JSON.stringify(x.detail.body).slice(0, 140)) : null))) : h('p.muted.small', 'Nada todavía.')));
   }
 
-  const VIEWS = { resumen: viewResumen, jugadores: viewJugadores, directo: viewDirecto, denuncias: viewDenuncias, stats: viewStats, lab: viewLab, pruebas: viewPruebas, registro: viewRegistro };
+  const VIEWS = { resumen: viewResumen, torneos: viewTorneos, jugadores: viewJugadores, directo: viewDirecto, denuncias: viewDenuncias, stats: viewStats, lab: viewLab, pruebas: viewPruebas, registro: viewRegistro };
   await show(tab);
   return () => clearInterval(timer);
 }

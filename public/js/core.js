@@ -83,6 +83,7 @@ export function connectSocket() {
     emitLocal('chat:message', m);
   });
   socket.on('trade:update', d => emitLocal('trade:update', d));
+  socket.on('tournament:update', d => emitLocal('tournament:update', d));
   socket.on('announce', a => { store.announcement = a; emitLocal('announce', a); if (a?.text) toast(`📢 ${a.text}`); });
   socket.on('maintenance', m => { store.maintenance = m; emitLocal('maintenance', m); if (m?.on) toast(`🔧 ${m.message}`, 'error'); else toast('🔧 Mantenimiento terminado. ¡A jugar!'); });
   socket.on('friends:changed', () => emitLocal('friends', null));

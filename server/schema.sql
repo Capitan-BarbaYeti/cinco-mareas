@@ -246,3 +246,49 @@ CREATE TABLE IF NOT EXISTS trades (
   resolved_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS trades_open ON trades (to_id, status);
+
+-- Torneos (eliminatoria). Oficiales: los crea el administrador, entrada gratis y premio del juego.
+-- De jugadores: públicos o solo para amigos, con premio opcional del creador y/o inscripción.
+CREATE TABLE IF NOT EXISTS tournaments (
+  id           SERIAL PRIMARY KEY,
+  name         TEXT NOT NULL,
+  official     BOOLEAN NOT NULL DEFAULT false,
+  creator_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  visibility   TEXT NOT NULL DEFAULT 'public',
+  code         TEXT NOT NULL,
+  size         INTEGER NOT NULL,
+  entry_fee    INTEGER NOT NULL DEFAULT 0,
+  prize        INTEGER NOT NULL DEFAULT 0,          -- lo que pone el creador o el juego (oficial)
+  status       TEXT NOT NULL DEFAULT 'open',        -- open | running | finished | cancelled
+  round        INTEGER NOT NULL DEFAULT 0,
+  starts_at    TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at  TIMESTAMPTZ,
+  winner_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  runner_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  payout       JSONB
+);
+CREATE INDEX IF NOT EXISTS tournaments_status ON tournaments (status, official);
+CREATE TABLE IF NOT EXISTS tournament_players (
+  tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  paid          INTEGER NOT NULL DEFAULT 0,
+  joined_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tournament_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS tournament_matches (
+  id            SERIAL PRIMARY KEY,
+  tournament_id INTEGER NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  round         INTEGER NOT NULL,
+  slot          INTEGER NOT NULL,
+  p0            INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  p1            INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  ready0        BOOLEAN NOT NULL DEFAULT false,
+  ready1        BOOLEAN NOT NULL DEFAULT false,
+  status        TEXT NOT NULL DEFAULT 'pending',    -- pending | playing | done
+  match_id      UUID,
+  winner        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  note          TEXT,
+  deadline      TIMESTAMPTZ,
+  UNIQUE (tournament_id, round, slot)
+);

@@ -78,6 +78,15 @@ export const GAME_CONFIG = {
     dailyRewardedWins: 15,    // Victorias con premio al día; después siguen siendo de práctica
   },
 
+  // Torneos
+  tournaments: {
+    sizes: [4, 8, 16],
+    maxEntryFee: 1000, maxCreatorPrize: 5000, maxOfficialPrize: 100000,
+    maxOpenPerCreator: 2,
+    roundMinutes: 15,          // tiempo para jugar cada partida de una ronda (si no, gana quien esté listo)
+    split: [0.7, 0.3],         // reparto del bote: campeón y subcampeón
+  },
+
   // Invitaciones: quien trae a un amigo cobra cuando este juega 1 partida competitiva o 3 contra bots.
   referral: { reward: 100, competitiveMatches: 1, botMatches: 3, minRounds: 2, maxRewarded: 50 },
 

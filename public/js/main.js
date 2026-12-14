@@ -13,6 +13,7 @@ import { renderPlay } from './views/play.js';
 import { renderCollection } from './views/collection.js';
 import { renderShop } from './views/shop.js';
 import { renderSeason } from './views/season.js';
+import { renderTournaments } from './views/tournaments.js';
 import { renderFriends } from './views/friends.js';
 import { renderMatch } from './views/match.js';
 import { renderAdmin } from './views/admin.js';
@@ -26,6 +27,7 @@ const ROUTES = {
   jugar: { label: 'Jugar', icon: 'skull', render: renderPlay },
   coleccion: { label: 'Colección', icon: 'chest', render: renderCollection },
   tienda: { label: 'Tienda', icon: 'anchor', render: renderShop },
+  torneos: { label: 'Torneos', icon: 'chest', render: renderTournaments },
   temporada: { label: 'Temporada', icon: 'compass', render: renderSeason },
   amigos: { label: 'Amigos', icon: 'hook', render: renderFriends },
   mensajes: { label: 'Mensajes', icon: 'parrot', render: renderMessages },

@@ -564,6 +564,7 @@ export function renderMatch(root) {
         h('div.result-summary',
           h('div', `Daño a héroes: tú infligiste ${totalDmg[op]}, recibiste ${totalDmg[me]}.`),
           h('div', `Personajes eliminados: tú ${kills[me]}, rival ${kills[op]}.`)),
+        o.mode === 'tournament' ? h('div.reward', h('div.big', '🏆 Partida de torneo'), h('div.small.muted', `«${o.meta?.tournamentName || 'Torneo'}»: el resultado ya cuenta en el cuadro. Las partidas de torneo no dan doblones ni puntos de rango; el premio se reparte al final.`)) :
         o.mode === 'bot' && store.offline ? h('div.reward', h('div.big', 'Partida de prueba'), h('div.small.muted', 'Las partidas de prueba del panel no dan doblones.')) :
         o.mode === 'bot' && rw ? h('div.reward', h('div.big', rw.coins > 0 ? `+${rw.coins} ● doblones` : 'Sin doblones'), h('div.small.muted', rw.formula),
           rw.remainingToday != null && !rw.limitReached ? h('div.small', `Victorias con premio que te quedan hoy: ${rw.remainingToday}`) : null) :
@@ -574,7 +575,9 @@ export function renderMatch(root) {
           rank ? h('div.small', rank) : null) : h('div.warn', 'No se pudo registrar la recompensa. Si el problema sigue, avísanos.'),
         h('div.row.wrap.center',
           h('a.btn', { href: '#/inicio' }, 'Volver al menú'),
-          o.mode === 'bot'
+          o.mode === 'tournament'
+            ? h('a.btn.gold', { href: '#/torneos/' + (o.meta?.tournamentId || '') }, 'Ver el cuadro del torneo')
+            : o.mode === 'bot'
             ? h('a.btn.gold', { href: '#/jugar' }, 'Elegir otra batalla')
             : h('button.btn.gold', { onclick: async () => {
               const r = await request('queue:join');
