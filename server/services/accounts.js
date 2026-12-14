@@ -125,7 +125,7 @@ export async function updateProfile(db, userId, { avatar, heroId, cardBack, user
     const L = normalizeLook(look);
     for (const c of PIRATE_CATS) {
       for (const id of c.multi ? L[c.id] : [L[c.id]]) {
-        if (!canUse(c.id, id, owned)) throw new HttpError(403, pirateItem(c.id, id)?.unlockRank != null ? `«${pirateItem(c.id, id).name}» se gana subiendo de rango en el competitivo.` : `Aún no tienes «${pirateItem(c.id, id)?.name || id}». Cómpralo en la Tienda.`);
+        if (!canUse(c.id, id, owned)) throw new HttpError(403, pirateItem(c.id, id)?.unlockRank != null ? `«${pirateItem(c.id, id).name}» se gana subiendo de rango en el competitivo.` : `Aún no tienes «${pirateItem(c.id, id)?.name || id}». Cómpralo en Mi pirata.`);
       }
     }
     await db.query('UPDATE users SET look = $1 WHERE id = $2', [JSON.stringify(L), userId]);

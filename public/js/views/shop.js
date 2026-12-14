@@ -33,14 +33,7 @@ export async function renderShop(root) {
         h('p.small', `${c.size} cartas al azar${c.guarantee ? ` · al menos una ${RARITY_LABEL[c.guarantee].toLowerCase()} o mejor` : ''}`),
         h('ul.odds', RARITIES.map(r => h('li.r-' + r, h('span', RARITY_LABEL[r]), h('b', pct(c.odds[r] || 0))))),
         h('button.btn.gold.big', { onclick: e => buy(e.target, 'chest', c.id, c.name, c.price) }, `Abrir por ${c.price} ●`)))),
-      h('h2', '🧵 Sastrería pirata'),
-      h('p.small.muted', 'Piezas para tu pirata. Toca una para verla puesta en ', h('a', { href: '#/pirata' }, 'Mi pirata'), '. Los tonos de piel son gratis.'),
-      ...shop.pirate.map(c => h('div.tailor-cat', h('h3', c.label), h('div.tailor-row', c.items.map(x => {
-        const trial = { ...(store.me.profile.look || {}), [c.id]: c.id === 'extras' ? [x.id] : x.id };
-        return h('div.panel.tailor-item' + (x.owned ? '.owned' : ''),
-          h('div.thumb', { html: pirateHtml(trial, { bg: false }) }), h('b.small', x.name),
-          x.owned ? h('span.tag.gold', 'En tu poder') : h('button.btn.small.gold', { onclick: e => buy(e.target, 'pirate', `${c.id}:${x.id}`, x.name, x.price) }, `${x.price} ●`));
-      })))),
+      h('section.panel.row.spread', h('div', h('h2', '🏴‍☠️ Ropa y complementos para tu pirata'), h('p.small.muted', 'Se prueban y se compran en Mi pirata.')), h('a.btn.gold', { href: '#/pirata' }, 'Ir a Mi pirata')),
       h('h2', 'Cosméticos'),
       h('div.shop-row', shop.cosmetics.map(x => {
         const c = COSMETIC_BY_ID[x.id];

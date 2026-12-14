@@ -80,7 +80,7 @@ export async function renderPirate(root) {
 
   clear(root).append(h('div.pirate-editor',
     h('h1.title.sm', '🏴‍☠️ Mi pirata'),
-    h('p.muted', 'Así te verán los demás en las partidas. Todos los tonos de piel son gratis; el resto de piezas se compran con doblones aquí o en la Tienda.'),
+    h('p.muted', 'Así te verán los demás en las partidas. Todos los tonos de piel son gratis; el resto de piezas se prueban gratis y se compran con doblones aquí mismo.'),
     h('div.pirate-layout',
       h('div.panel.pirate-left', preview,
         h('div.row.wrap.center', saveBtn,

@@ -11,7 +11,6 @@ export function shopCatalog(owned = []) {
   return {
     chests: eco.chests.map(c => ({ id: c.id, name: c.name, price: c.price, size: c.size, odds: c.odds, guarantee: c.guarantee || null })),
     cards: eco.shopCards.map(id => CARD_BY_ID[id]).filter(Boolean).map(c => ({ id: c.id, price: eco.cardPrice[c.rarity] })),
-    pirate: PIRATE_CATS.map(c => ({ id: c.id, label: c.label, items: c.items.filter(i => i.price > 0).map(i => ({ id: i.id, name: i.name, price: i.price, owned: ownedSet.has(pirateItemKey(c.id, i.id)) })) })).filter(c => c.items.length),
     cosmetics: COSMETICS.filter(c => !c.free).map(c => ({ id: c.id, price: c.price, owned: ownedSet.has(c.id) })),
   };
 }
