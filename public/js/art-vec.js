@@ -633,7 +633,22 @@ const SUBJ3 = {
     <path d="M44 84 Q60 92 80 84 L82 96 Q60 104 42 96Z" fill="${P.gold}" ${st(1.6)}/>
     <path d="M30 100 l-8 -4 M28 108 l-10 0 M96 100 l8 -4 M98 108 l10 0" stroke="${P.blood2}" stroke-width="2"/>
     <circle cx="60" cy="50" r="40" fill="#a8f0d0" opacity=".08"/>`,
-  twincannon: () => SUBJ.cannon().replace(/<\/svg>/, '') + `<g transform="translate(10 -22) scale(.85)" opacity=".95">${SUBJ.cannon()}</g><path d="M104 30 q10 -6 6 -16 M96 26 q12 -10 4 -20" fill="none" stroke="#d8d4c8" stroke-width="2" opacity=".6"/>`,
+  twincannon: () => {
+    const barrel = (y, len) => `<path d="M28 ${y - 9} L${28 + len} ${y - 8} Q${36 + len} ${y - 8} ${36 + len} ${y} Q${36 + len} ${y + 8} ${28 + len} ${y + 8} L28 ${y + 9} Q18 ${y + 9} 18 ${y} Q18 ${y - 9} 28 ${y - 9}Z" fill="#3a3a36" ${st(2.2)}/>
+      <path d="M28 ${y - 7} L${28 + len} ${y - 6}" stroke="#6a6a62" stroke-width="2"/>
+      <path d="M44 ${y - 9} v18 M${20 + len} ${y - 8} v16" stroke="${INK}" stroke-width="2.4"/><path d="M${18 + len * .5} ${y - 4} q4 2 8 0" stroke="${P.rust}" stroke-width="2.4" fill="none"/>
+      <ellipse cx="${36 + len}" cy="${y}" rx="3" ry="7.5" fill="${INK}"/>
+      <path d="M${40 + len} ${y - 4} q8 -6 14 -2 q6 4 0 8" fill="#d8d4c8" opacity=".55"/>`;
+    return `<path d="M8 110 h104" stroke="#2a1a10" stroke-width="5"/>
+    <path d="M16 106 L30 72 L92 72 L100 106Z" fill="#4a3020" ${st(2.2)}/><path d="M60 72 L92 72 L100 106 L64 106Z" fill="#2e1c10"/>
+    <path d="M30 86 L94 86" stroke="#2a1a10" stroke-width="2"/>
+    <circle cx="32" cy="104" r="10" fill="#3a2414" ${st(2)}/><circle cx="84" cy="104" r="10" fill="#3a2414" ${st(2)}/>
+    <path d="M32 96 v16 M24 104 h16 M84 96 v16 M76 104 h16" stroke="#6a4a2a" stroke-width="1.6"/><circle cx="32" cy="104" r="2.6" fill="${INK}"/><circle cx="84" cy="104" r="2.6" fill="${INK}"/>
+    ${barrel(58, 62)}${barrel(36, 54)}
+    <path d="M24 36 L22 58" stroke="#4a3020" stroke-width="4"/><circle cx="23" cy="47" r="3" fill="${P.brass}" ${st(1)}/>
+    <path d="M18 28 Q14 20 18 14" fill="none" stroke="${INK}" stroke-width="1.4"/><path d="M18 14 l-3 -6 l4 3 l2 -6 l1 6 l5 -2 l-4 5z" fill="#ffd25a" ${st(.8)}/>
+    <path d="M6 70 Q2 60 8 52 M4 86 Q0 80 4 74" stroke="#9a9a90" stroke-width="3" fill="none" opacity=".5"/>`;
+  },
   abyssal: () => SUBJ.kraken().replace(/#6a3446/g, '#1e4a5a').replace(/#3a1a26/g, '#0e2a34').replace(/#5a2a3a/g, '#1a5a6a').replace(/#9a6a7a/g, '#4a8a9a').replace(/#c49aa0/g, '#7ae0d0').replace(/#d6b04a/g, '#7af0c8') +
     `<path d="M40 18 L46 2 L52 16 L60 0 L68 16 L74 2 L80 18" fill="${P.gold}" ${st(1.6)}/><circle cx="60" cy="60" r="56" fill="#7ae0d0" opacity=".06"/>`,
 };

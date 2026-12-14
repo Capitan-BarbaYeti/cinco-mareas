@@ -76,6 +76,21 @@ export async function renderAdmin(root) {
     const evMult = num(2, '5rem', { min: 0.1, max: 10, step: 0.1 }), evDays = num(3, '5rem', { min: 1, max: 365 });
     const again = () => show('resumen');
     clear(box).append(
+      h('section.panel.rank-repair',
+        h('h2', '🛠 Reparar puntos de rango'),
+        h('p.small.muted', 'Por un fallo, las partidas públicas no estaban dando puntos de rango. Esto recalcula la temporada actual a partir de todas las partidas públicas jugadas. Primero te enseña los cambios; no se aplica nada hasta que confirmes.'),
+        h('button.btn.gold', { onclick: e => busy(e.target, async () => {
+          const pv = await api('/admin/rank-repair');
+          if (!pv.changes.length) return toast(`Todo cuadra (${pv.matches} partidas públicas revisadas).`);
+          const ok = await modal(`Cambios en ${pv.season}`, h('div',
+            h('p', `${pv.matches} partidas públicas revisadas. Estos ${pv.changes.length} jugador(es) cambiarían:`),
+            h('table.admin-table', h('thead', h('tr', ['Jugador', 'Puntos ahora', 'Puntos corregidos', 'V/D/E corregidas'].map(x => h('th', x)))),
+              h('tbody', pv.changes.map(c => h('tr', h('td', c.username), h('td', String(c.now.points)), h('td', h('b', String(c.fixed.points))), h('td', `${c.fixed.wins}/${c.fixed.losses}/${c.fixed.draws}`)))))),
+            [{ label: 'Cancelar', value: null }, { label: 'Aplicar cambios', value: 'go', primary: true }]);
+          if (ok !== 'go') return;
+          const r = await api('/admin/rank-repair', { method: 'POST' });
+          toast(`Puntos corregidos para ${r.changed} jugador(es).`);
+        }) }, 'Ver cambios')),
       h('section.panel',
         h('h2', 'Resumen'),
         h('div.admin-stats',

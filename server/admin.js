@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { setSetting, announcement, maintenance } from './settings.js';
 import { devLogEntries, clearDevLog, startedAt } from './devlog.js';
 import { GAME_CONFIG } from '../shared/config.js';
+import { rankDelta } from '../shared/ranks.js';
 
 export function createAdminApi(db, lobby, wrap) {
   const r = express.Router();
@@ -233,6 +234,41 @@ export function createAdminApi(db, lobby, wrap) {
     for (const text of portraitText(await unlockPortraits(db, id))) lobby.send(id, 'notice', { text });
     return { ok: true, cards: CARDS.length };
   }));
+  // Reparar puntos de rango de la temporada actual: recalcula todas las partidas
+  // públicas en orden. GET = vista previa (no cambia nada). POST = aplicar.
+  const rankReplay = async () => {
+    const season = await currentSeason(db);
+    const ms = await db.many(`SELECT id, p0, p1, winner FROM matches WHERE season_id = $1 AND mode = 'public' AND ended_at IS NOT NULL ORDER BY ended_at, started_at`, [season.id]);
+    const st = new Map(), deltas = [];
+    const get = u => { if (!st.has(u)) st.set(u, { points: 0, wins: 0, losses: 0, draws: 0 }); return st.get(u); };
+    for (const m of ms) {
+      [m.p0, m.p1].forEach((u, i) => {
+        const r = m.winner == null ? 'draw' : m.winner === i ? 'win' : 'loss';
+        const x = get(u), d = rankDelta(r, x.points);
+        x.points = Math.max(0, x.points + d); x[r === 'win' ? 'wins' : r === 'loss' ? 'losses' : 'draws']++;
+        deltas.push({ match: m.id, user: u, d });
+      });
+    }
+    const cur = await db.many(`SELECT s.user_id, u.username, s.points, s.wins, s.losses, s.draws FROM season_stats s JOIN users u ON u.id = s.user_id WHERE s.season_id = $1`, [season.id]);
+    const curBy = new Map(cur.map(c => [c.user_id, c]));
+    const names = new Map((await db.many('SELECT id, username FROM users WHERE id = ANY($1)', [[...st.keys()]])).map(u => [u.id, u.username]));
+    const changes = [...st.entries()].map(([u, f]) => ({ userId: u, username: names.get(u), now: curBy.get(u) ? { points: curBy.get(u).points, wins: curBy.get(u).wins, losses: curBy.get(u).losses, draws: curBy.get(u).draws } : { points: 0, wins: 0, losses: 0, draws: 0 }, fixed: f }))
+      .filter(c => c.now.points !== c.fixed.points || c.now.wins !== c.fixed.wins || c.now.losses !== c.fixed.losses || c.now.draws !== c.fixed.draws)
+      .sort((a, b) => b.fixed.points - a.fixed.points);
+    return { season, matches: ms.length, changes, deltas };
+  };
+  r.get('/rank-repair', wrap(async () => { const x = await rankReplay(); return { ok: true, season: x.season.name, matches: x.matches, changes: x.changes }; }));
+  r.post('/rank-repair', wrap(async req => {
+    const x = await rankReplay();
+    await db.tx(async t => {
+      for (const c of x.changes) await t.query(`INSERT INTO season_stats (season_id, user_id, points, wins, losses, draws) VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (season_id, user_id) DO UPDATE SET points = EXCLUDED.points, wins = EXCLUDED.wins, losses = EXCLUDED.losses, draws = EXCLUDED.draws, updated_at = now()`,
+        [x.season.id, c.userId, c.fixed.points, c.fixed.wins, c.fixed.losses, c.fixed.draws]);
+      for (const d of x.deltas) await t.query('UPDATE match_rewards SET rank_points = $3 WHERE match_id = $1 AND user_id = $2', [d.match, d.user, d.d]);
+    });
+    return { ok: true, changed: x.changes.length };
+  }));
+
   r.post('/users/:id/all-items', wrap(async req => {
     const id = userId(req);
     for (const it of [...Object.keys(COSMETIC_BY_ID), ...ALL_PX])

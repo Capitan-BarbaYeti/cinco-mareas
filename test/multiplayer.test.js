@@ -167,6 +167,10 @@ test('emparejamiento público, cancelación y abandono por desconexión', async 
   assert.equal(st.opp.connected, false);
   const over = await c.wait('match:over', () => true, 6000);
   assert.equal(over.result, 'win'); assert.equal(over.reason, 'abandon');
+  // La partida pública SÍ da puntos de rango
+  assert.equal(over.reward.rankPoints, 3);
+  assert.equal((await c.api('/season')).me.points, 3, 'ganar una pública da 3 puntos');
+  assert.equal((await c.api('/me')).rank.points, 3);
   c.close();
 });
 
@@ -250,4 +254,22 @@ test('emotes: llegan a los dos jugadores, solo tres caras y con límite de frecu
   assert.equal((await b.emit('match:emote', { matchId: 'otra', emote: 'sad' })).ok, false);
   await a.emit('match:surrender', { matchId });
   [a, b].forEach(p => p.close());
+});
+
+test('reparar rango: recalcula las públicas ya jugadas (vista previa y aplicar)', async () => {
+  const { boot: _b } = await import('./helpers.js');
+  const adm = await env.player('reparador' + Date.now() % 1000);
+  process.env.ADMIN_USERNAMES = adm.name;
+  const c = await env.player(), d = await env.player();
+  const season = (await c.api('/season')).season;
+  // Simula una pública ya jugada que no dio puntos (el fallo)
+  await env.srv.db.query(`INSERT INTO matches (id, season_id, mode, p0, p1, hero0, hero1, winner, reason, rounds, ended_at) VALUES (gen_random_uuid(), $1, 'public', $2, $3, 'h_barbaferro', 'h_barbaferro', 0, 'ko', 4, now())`, [season.id, c.userId, d.userId]);
+  const pv = await adm.api('/admin/rank-repair');
+  const mine = pv.changes.find(x => x.userId === c.userId);
+  assert.ok(mine && mine.fixed.points >= 3);
+  assert.equal((await c.api('/season')).me.points + 3, mine.fixed.points, 'la vista previa no cambia nada');
+  assert.equal((await adm.api('/admin/rank-repair', { method: 'POST' })).ok, true);
+  assert.equal((await c.api('/season')).me.points, mine.fixed.points);
+  assert.equal((await adm.api('/admin/rank-repair')).changes.length, 0, 'ya cuadra');
+  adm.close(); c.close(); d.close();
 });

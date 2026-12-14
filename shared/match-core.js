@@ -241,7 +241,7 @@ export class Match {
     this.result = { winner, reason, rounds: this.round, finalHp: this.players.map(p => p.hp) };
     let rewards = {};
     try {
-      rewards = await this.hooks.onEnd({ id: this.id, userIds: this.userIds, winner, reason, rounds: this.round,
+      rewards = await this.hooks.onEnd({ id: this.id, mode: this.mode, userIds: this.userIds, winner, reason, rounds: this.round,
         finalHp: this.players.map(p => p.hp), stats: this.stats() }) || {};
     } catch (e) {
       console.error('[match] error guardando el resultado', e);
