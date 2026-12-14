@@ -999,3 +999,5 @@ body { font-size: 1rem; }
 .view-loading { display: flex; align-items: center; gap: .6rem; justify-content: center; padding: 3rem 1rem; color: var(--muted); }
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(255,255,255,.15); border-top-color: var(--gold); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.avatar.pirate-av { border-radius: 50%; overflow: hidden; }
+.avatar.pirate-av svg { width: 100%; height: 100%; display: block; }

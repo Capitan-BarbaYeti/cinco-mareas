@@ -240,10 +240,10 @@ export function cardDetail(cardId, extra) {
 
 // Dibujo de tu pirata (se cachea por aspecto para no redibujar al cambiar de pestaña)
 const pirateCache = new Map();
-export function pirateHtml(look, { bg = true } = {}) {
-  const key = JSON.stringify(look || null) + bg;
+export function pirateHtml(look, { bg = true, crop = false } = {}) {
+  const key = JSON.stringify(look || null) + bg + crop;
   let svg = pirateCache.get(key);
-  if (!svg) { svg = pirateSvg(lookToDraw(look), { bg }); if (pirateCache.size > 300) pirateCache.clear(); pirateCache.set(key, svg); }
+  if (!svg) { svg = pirateSvg(lookToDraw(look), { bg, crop }); if (pirateCache.size > 300) pirateCache.clear(); pirateCache.set(key, svg); }
   return svg;
 }
 export function pirateArt(look, opts) { return h('div.hero-art.pirate-art', { html: pirateHtml(look, opts) }); }
@@ -251,7 +251,12 @@ export function heroArt(heroId) {
   const hero = HERO_BY_ID[heroId] || HERO_BY_ID.h_barbaferro;
   return h('div.hero-art', { style: { '--hero': hero.color }, html: artImg(hero.art) });
 }
-export function avatarEl(key, size = 40) {
+export function avatarEl(key, size = 40, look) {
+  // Tu pirata como imagen de perfil: 'pirate' (con el aspecto aparte) o 'pirate:{...}' (aspecto incluido)
+  if (typeof key === 'string' && key.startsWith('pirate')) {
+    if (key.length > 7) { try { look = JSON.parse(key.slice(7)); } catch {} }
+    return h('div.avatar.portrait.pirate-av', { style: { width: size + 'px', height: size + 'px' }, html: pirateHtml(look || null, { crop: true }) });
+  }
   // Retrato de carta desbloqueado: 'card:<id>'
   if (typeof key === 'string' && key.startsWith('card:')) {
     const c = CARD_BY_ID[key.slice(5)];

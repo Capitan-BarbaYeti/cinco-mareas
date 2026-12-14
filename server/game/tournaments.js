@@ -47,7 +47,7 @@ export class Tournaments {
     return t;
   }
   async players(id) {
-    return this.db.many(`SELECT p.user_id, u.username, u.avatar FROM tournament_players p JOIN users u ON u.id = p.user_id
+    return this.db.many(`SELECT p.user_id, u.username, CASE WHEN u.avatar = 'pirate' THEN 'pirate:' || COALESCE(u.look::text, '') ELSE u.avatar END AS avatar FROM tournament_players p JOIN users u ON u.id = p.user_id
       WHERE p.tournament_id = $1 ORDER BY p.joined_at`, [id]);
   }
   async canSee(t, userId, isAdmin) {

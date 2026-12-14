@@ -74,7 +74,7 @@ function buildShell() {
   const upd = () => {
     if (!store.me) return;
     coins.textContent = store.me.profile.coins;
-    clear(avatarBox).append(avatarEl(store.me.profile.avatar, 32));
+    clear(avatarBox).append(avatarEl(store.me.profile.avatar, 32, store.me.profile.look));
     nameBox.textContent = store.me.profile.username;
     const rk = store.me.rank;
     if (rk) {
@@ -124,7 +124,7 @@ async function openProfile() {
   const nameIn = h('input', { value: p.username, maxlength: 16, 'aria-label': 'Nombre de pirata' });
   const body = h('div.profile',
     h('h3', 'Nombre de pirata'), nameIn, p.google ? h('p.small.muted', `Entras con Google (${p.email}). Tu correo no lo ve nadie.`) : null,
-    h('h3', 'Avatar'), pick(store.me.avatars.map(a => ({ value: a })), 'avatar', a => avatarEl(a.value, 44)),
+    h('h3', 'Imagen de perfil'), pick([{ value: 'pirate', title: 'Mi pirata' }, ...store.me.avatars.map(a => ({ value: a }))], 'avatar', a => avatarEl(a.value, 44, p.look)),
     h('h3', '🏅 Retratos de carta'),
     h('p.small.muted', `Logro: reúne ${store.me.portraitCopies || 10} copias de la misma carta a la vez y podrás usar su dibujo como retrato. Se queda desbloqueado para siempre, aunque luego las cambies o desguaces.`),
     (store.me.portraits || []).length

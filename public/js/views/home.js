@@ -75,7 +75,7 @@ export async function renderHome(root) {
             h('span.home-portrait-tag', '🏅 ' + CARD_BY_ID[p.avatar.slice(5)].name))
         : h('a.home-pirate', { href: '#/pirata', title: 'Personalizar mi pirata' }, pirateArt(p.look), h('span.small', '✎ Personalizar'))),
       h('div.hero-right',
-        h('div.row', avatarEl(p.avatar, 48), h('div', h('h1.title.sm', p.username), h('a.small', { href: '#/pirata' }, '✎ Personalizar mi pirata'))),
+        h('div.row', avatarEl(p.avatar, 48, p.look), h('div', h('h1.title.sm', p.username), h('a.small', { href: '#/pirata' }, '✎ Personalizar mi pirata'))),
         h('div.resources', h('div.res', h('span.coin-ico', '●'), h('b', String(p.coins)), ' doblones'),
           h('a.res.rank-res', { href: '#/temporada' }, rankEmblem(me.rank.level, me.rank.color, 22), h('b', me.rank.name), ` · ${me.rank.points} pts`),
           h('div.res', h('b', me.seasonMe.position ? `#${me.seasonMe.position}` : '—'), ' en la clasificación')),

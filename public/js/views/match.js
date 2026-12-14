@@ -132,7 +132,7 @@ export function renderMatch(root) {
       pirateArt(p.look),
       isMe ? emoteButton() : null,
       h('div.pinfo',
-        h('div.row', avatarEl(p.avatar, 24), h('b', p.username), null),
+        h('div.row', avatarEl(p.avatar, 24, p.look), h('b', p.username), null),
         h('div.hpbar', { role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': hp, 'aria-label': `Vida de ${p.username}` },
           h('div.hpfill', { style: { width: Math.max(0, Math.min(100, hp / max * 100)) + '%' } }), h('span.hptext', `❤ ${Math.max(0, hp)} / ${max}`)),
         h('div.small.status' + (isMe ? '' : view.opp.confirmed ? '.ok' : ''), status)),

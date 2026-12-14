@@ -113,7 +113,7 @@ export async function updateProfile(db, userId, { avatar, heroId, cardBack, user
     if (typeof avatar === 'string' && avatar.startsWith('card:')) {
       const ok = await db.one('SELECT 1 FROM portraits WHERE user_id = $1 AND card_id = $2', [userId, avatar.slice(5)]);
       if (!ok) throw new HttpError(403, 'Ese retrato aún no lo has desbloqueado.');
-    } else if (!AVATARS.includes(avatar)) throw new HttpError(400, 'Avatar no válido.');
+    } else if (avatar !== 'pirate' && !AVATARS.includes(avatar)) throw new HttpError(400, 'Avatar no válido.');
     await db.query('UPDATE users SET avatar = $1 WHERE id = $2', [avatar, userId]);
   }
   if (heroId !== undefined) {

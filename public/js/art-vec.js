@@ -208,7 +208,7 @@ function brute(o, id) {
 
 // ---------- TU PIRATA (personalizable) ----------
 // o = opciones de lookToDraw (shared/pirate.js)
-export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk' } = {}) {
+export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk', crop = false } = {}) {
   n++;
   const id = 'p' + n;
   let body = bg ? scene(o.ghost ? 'night' : sc, id) : '';
@@ -602,6 +602,6 @@ export function vecSvg(key, { bg = true, size = 256 } = {}) {
   let body = '';
   if (bg && recipe.scene) body += scene(recipe.scene, id);
   body += recipe.draw(id);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}">${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop ? '18 8 84 84' : '0 0 120 120'}" width="${size}" height="${size}">${body}</svg>`;
 }
 export const VEC_KEYS = Object.keys(ART);

@@ -3,7 +3,7 @@ import { HttpError } from '../errors.js';
 // Solo se expone el nombre de pirata, el avatar y el estado de conexión.
 export async function listFriends(db, userId, isOnline) {
   const rows = await db.many(
-    `SELECT f.requester, f.addressee, f.status, u.id, u.username, u.avatar
+    `SELECT f.requester, f.addressee, f.status, u.id, u.username, CASE WHEN u.avatar = 'pirate' THEN 'pirate:' || COALESCE(u.look::text, '') ELSE u.avatar END AS avatar
        FROM friendships f
        JOIN users u ON u.id = CASE WHEN f.requester = $1 THEN f.addressee ELSE f.requester END
       WHERE f.requester = $1 OR f.addressee = $1

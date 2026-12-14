@@ -70,7 +70,7 @@ export async function seasonOverview(db, userId) {
   const mine = await db.one('SELECT points, wins, losses, draws FROM season_stats WHERE season_id = $1 AND user_id = $2',
     [season.id, userId]) || { points: 0, wins: 0, losses: 0, draws: 0 };
   const board = await db.many(
-    `SELECT u.username, u.avatar, s.points, s.wins, s.losses, s.draws,
+    `SELECT u.username, CASE WHEN u.avatar = 'pirate' THEN 'pirate:' || COALESCE(u.look::text, '') ELSE u.avatar END AS avatar, s.points, s.wins, s.losses, s.draws,
             rank() OVER (ORDER BY s.points DESC, s.wins DESC) AS pos, s.user_id = $2 AS me
        FROM season_stats s JOIN users u ON u.id = s.user_id
       WHERE s.season_id = $1 ORDER BY pos, u.username LIMIT 50`, [season.id, userId]);

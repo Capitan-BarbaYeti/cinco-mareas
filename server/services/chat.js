@@ -34,7 +34,7 @@ export async function conversations(db, uid) {
         SELECT CASE WHEN from_id = $1 THEN to_id ELSE from_id END AS other, id, body, from_id, created_at, deleted
           FROM messages WHERE from_id = $1 OR to_id = $1) x
       ORDER BY other, id DESC)
-    SELECT l.other AS user_id, u.username, u.avatar, l.body, l.from_id, l.created_at, l.deleted,
+    SELECT l.other AS user_id, u.username, CASE WHEN u.avatar = 'pirate' THEN 'pirate:' || COALESCE(u.look::text, '') ELSE u.avatar END AS avatar, l.body, l.from_id, l.created_at, l.deleted,
       (SELECT count(*)::int FROM messages m WHERE m.to_id = $1 AND m.from_id = l.other AND m.read_at IS NULL) AS unread,
       EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = $1 AND b.blocked_id = l.other) AS blocked
     FROM last l JOIN users u ON u.id = l.other ORDER BY l.created_at DESC LIMIT 100`, [uid]);
@@ -47,7 +47,7 @@ export async function unreadCount(db, uid) {
 }
 
 export async function thread(db, uid, otherId, { before } = {}) {
-  const other = await db.one('SELECT id, username, avatar FROM users WHERE id = $1', [otherId]);
+  const other = await db.one(`SELECT id, username, CASE WHEN avatar = 'pirate' THEN 'pirate:' || COALESCE(look::text, '') ELSE avatar END AS avatar FROM users WHERE id = $1`, [otherId]);
   if (!other) throw new HttpError(404, 'Ese pirata no existe.');
   const rows = await db.many(`SELECT * FROM messages
     WHERE LEAST(from_id, to_id) = LEAST($1::int, $2::int) AND GREATEST(from_id, to_id) = GREATEST($1::int, $2::int)
@@ -59,7 +59,7 @@ export async function thread(db, uid, otherId, { before } = {}) {
 
 export async function send(db, lobby, sender, target, body) {
   const text = cleanBody(body);
-  const me = await db.one('SELECT id, username, avatar, chat_muted_until FROM users WHERE id = $1', [sender.id]);
+  const me = await db.one(`SELECT id, username, CASE WHEN avatar = 'pirate' THEN 'pirate:' || COALESCE(look::text, '') ELSE avatar END AS avatar, chat_muted_until FROM users WHERE id = $1`, [sender.id]);
   const muted = chatMuteMessage(me);
   if (muted) throw new HttpError(403, muted);
   const to = typeof target === 'number'

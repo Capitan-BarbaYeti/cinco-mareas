@@ -295,3 +295,4 @@ CREATE TABLE IF NOT EXISTS tournament_matches (
 
 -- Tu pirata personalizable (sustituye a los héroes)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS look JSONB;
+ALTER TABLE users ALTER COLUMN avatar SET DEFAULT 'pirate';
