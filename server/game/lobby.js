@@ -404,7 +404,7 @@ export class Lobby {
           const rw = await recordBotMatch(this.db, { id: m.id, userId, crewId, result, reason: m.reason, rounds: m.rounds });
           this.payReferral(userId);
           return { [userId]: { result, granted: rw.coins > 0, coins: rw.totalCoins,
-            reward: { coins: rw.coins, formula: rw.formula, multipliers: [], rankPoints: 0, limitReached: rw.limitReached, remainingToday: rw.remainingToday } } };
+            reward: { coins: rw.coins, formula: rw.formula, multipliers: rw.multipliers || [], rankPoints: 0, limitReached: rw.limitReached, remainingToday: rw.remainingToday } } };
         },
         onClosed: (m) => {
           if (this.userMatch.get(userId) === m.id) this.userMatch.delete(userId);

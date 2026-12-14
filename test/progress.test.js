@@ -147,3 +147,23 @@ test('invitaciones: enlace propio, se paga una vez cuando el invitado juega 3 ba
   assert.equal(self.ok, true);
   host.close(); guest.close();
 });
+
+test('eventos x2: doblan los doblones de bots y de partidas competitivas, pero NO los puntos de rango', async () => {
+  const a = await env.player(), b = await env.player();
+  await env.srv.db.query(`INSERT INTO game_events (name, multiplier, starts_at, ends_at) VALUES ('Fin de semana doble', 2, now() - interval '1 minute', now() + interval '1 hour')`);
+  const { startBotRecord, recordBotMatch } = await import('../server/services/progress.js');
+  const id = crypto.randomUUID();
+  await startBotRecord(env.srv.db, id, a.userId, 'bot_borrachos');
+  const bot = await recordBotMatch(env.srv.db, { id, userId: a.userId, crewId: 'bot_borrachos', result: 'win', reason: 'ko', rounds: 3 });
+  assert.equal(bot.coins, 100);
+  assert.match(bot.formula, /Fin de semana doble/);
+  const { recordMatchEnd, currentSeason } = await import('../server/services/seasons.js');
+  const season = await currentSeason(env.srv.db);
+  const mid = crypto.randomUUID();
+  await env.srv.db.query('INSERT INTO matches (id, season_id, mode, p0, p1, hero0, hero1) VALUES ($1,$2,$3,$4,$5,$6,$6)', [mid, season.id, 'public', a.userId, b.userId, 'h_barbaferro']);
+  const r = await recordMatchEnd(env.srv.db, { id: mid, mode: 'public', userIds: [a.userId, b.userId], winner: 0, reason: 'ko', rounds: 3, finalHp: [3, 0] });
+  assert.equal(r[a.userId].reward.coins, 200);
+  assert.equal(r[a.userId].reward.rankPoints, 3, 'el rango no se multiplica');
+  await env.srv.db.query(`UPDATE game_events SET ends_at = now() WHERE name = 'Fin de semana doble'`);
+  a.close(); b.close();
+});
