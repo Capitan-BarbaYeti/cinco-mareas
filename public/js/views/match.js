@@ -5,7 +5,7 @@ import { SFX, cardVoice } from '../sfx.js';
 import { tideCard } from '/shared/tides.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
-import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev } from '../offline.js';
+import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev, puppetSide } from '../offline.js';
 import { CREW_BY_ID } from '/shared/bots.js';
 import { applyPlacements, canJoinLane } from '/shared/formation.js';
 import { artImg } from '../art.js';
@@ -304,7 +304,13 @@ export function renderMatch(root) {
   function applyState(s) {
     clockOffset = s.serverNow - Date.now();
     const newRound = !view || s.round !== view.round || (view.phase !== 'prep' && s.phase === 'prep');
+    const flipped = store.offline && view && s.you !== view.you;
     view = s;
+    wrap.classList.toggle('puppet-enemy', !!(store.offline && puppetSide() === 1 && s.you === 1));
+    if (flipped && s.phase === 'prep') {
+      pending = []; selected = null;
+      if (s.you === 1) { banner(`🎭 Ahora colocas las cartas de ${s.me.username}`, 2000); addLog(`🎭 Colocas las cartas del rival (${s.me.username}).`, 'round'); }
+    }
     if (newRound) {
       pending = []; selected = null;
       if (s.phase === 'prep') { banner(`Ronda ${s.round} · ${s.me.energy} de energía`); addLog(`— Ronda ${s.round} —`, 'round'); }

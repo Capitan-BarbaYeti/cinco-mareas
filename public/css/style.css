@@ -1148,3 +1148,14 @@ body.in-match .help-btn { display: none; }
   .arena-art.big { width: 150px; } .arena-cards { justify-content: center; } .arena-cards .card { width: 66px; }
   .trophy-pill { padding: .1rem .4rem; font-size: .85rem; }
 }
+
+/* Partida de prueba en modo marioneta: colocando las cartas del rival */
+.match.puppet-enemy .match-main { box-shadow: 0 0 0 3px #b03a2e inset; border-radius: 12px; }
+.match.puppet-enemy .pbar:not(.opp) { background: linear-gradient(90deg, #5a1d18, transparent); }
+.picklist { display: grid; gap: .35rem; }
+.picklist .chips { display: flex; flex-wrap: wrap; gap: .3rem; min-height: 1.6rem; }
+.picklist .chip { background: #3a2a1c; border: 1px solid #a07a3a; border-radius: 999px; padding: .1rem .55rem; font-size: .85rem; cursor: pointer; }
+.picklist .chip:hover { background: #5a1d18; }
+.match.puppet-enemy .match-main { position: relative; }
+.match.puppet-enemy .match-main::before { content: '🎭 Colocando las cartas del RIVAL'; position: absolute; top: -.2rem; left: 50%; transform: translateX(-50%); z-index: 5;
+  background: #b03a2e; color: #fff; font-weight: 700; padding: .2rem .8rem; border-radius: 0 0 10px 10px; font-size: .8rem; white-space: nowrap; pointer-events: none; }

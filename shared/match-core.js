@@ -51,7 +51,8 @@ export class Match {
       userId: p.userId, username: p.username, avatar: p.avatar, heroId: p.heroId, look: p.look || null, cardBack: p.cardBack,
       hp: p.hp ?? cfg.heroStartHp, maxHp: p.hp ?? cfg.heroStartHp,
       deckList: p.deck,
-      pile: shuffle(p.deck).map(cardId => ({ uid: `${i}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId })),
+      // top: cartas fijas que se roban primero (solo partidas de prueba del administrador)
+      pile: [...(p.top || []), ...shuffle(p.deck)].map(cardId => ({ uid: `${i}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId })),
       hand: [],
       board: Array.from({ length: cfg.lanes }, () => []),
       confirmed: false,

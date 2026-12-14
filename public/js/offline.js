@@ -9,7 +9,8 @@ import { store, emitLocal, api } from './core.js';
 
 let current = null; // { match, crewId }
 
-// dev (solo panel de administrador): { myHp, botHp, energy, allCards, passiveBot, revealBot, handSize }
+// dev (solo panel de administrador): { myHp, botHp, energy, allCards, passiveBot, revealBot, handSize,
+//   puppet (tú colocas también las cartas del rival), myTop / botTop (cartas que se roban primero) }
 export async function startBotMatch(crewId, dev = null) {
   const crew = typeof crewId === 'object' ? crewId : CREW_BY_ID[crewId];
   if (!crew) throw new Error('Tripulación desconocida.');
@@ -25,6 +26,8 @@ export async function startBotMatch(crewId, dev = null) {
   let cfg = { ...GAME_CONFIG, timers: { ...GAME_CONFIG.timers, prepSeconds: 600, disconnectGraceSeconds: 99999 } };
   if (dev) {
     if (dev.energy) cfg = { ...cfg, energy: { start: dev.energy, perRound: 0, max: dev.energy } };
+    const tops = Math.max(dev.myTop?.length || 0, dev.botTop?.length || 0);
+    if (tops > (dev.handSize || cfg.hand.initialDraw)) dev = { ...dev, handSize: Math.min(10, tops) };
     if (dev.handSize) cfg = { ...cfg, hand: { ...cfg.hand, initialDraw: dev.handSize, maxSize: Math.max(cfg.hand.maxSize, dev.handSize) } };
     if (dev.allCards) {
       // Mazo con todas las cartas (una de cada, barajadas por el motor) para probarlas.
@@ -33,8 +36,16 @@ export async function startBotMatch(crewId, dev = null) {
     }
   }
   let match;
+  const puppet = !!dev?.puppet;
   const hooks = {
     send: (userId, ev, payload) => {
+      if (puppet) {
+        // Modo marioneta: la pantalla muestra el estado de quien estés controlando ahora;
+        // el resto de avisos (combate, chat…) se ven desde tu lado.
+        if (ev === 'match:state') { if (userId === current?.control) setTimeout(() => emitLocal(ev, match.viewFor(current.control)), 0); return; }
+        if (userId === 'me') setTimeout(() => emitLocal(ev, payload), 0);
+        return;
+      }
       if (userId === 'me') { setTimeout(() => emitLocal(ev, payload), 0); return; }
       // El bot a veces contesta a los emotes, y a veces provoca él.
       if (ev === 'match:emote' && payload.side === 0 && Math.random() < .6) {
@@ -73,11 +84,11 @@ export async function startBotMatch(crewId, dev = null) {
   match = new Match({
     mode: 'bot', cfg, hooks,
     players: [
-      { userId: 'me', username: p.username, avatar: p.avatar, heroId: p.heroId, look: p.look, cardBack: p.cardBack, deck, hp: dev?.myHp || undefined },
-      { userId: 'bot', username: crew.captain, avatar: 'skull', heroId: crew.heroId, look: crew.look, cardBack: 'back_abyss', deck: crew.deck, hp: dev?.botHp || crew.hp },
+      { userId: 'me', username: p.username, avatar: p.avatar, heroId: p.heroId, look: p.look, cardBack: p.cardBack, deck, hp: dev?.myHp || undefined, top: dev?.myTop },
+      { userId: 'bot', username: crew.captain, avatar: 'skull', heroId: crew.heroId, look: crew.look, cardBack: 'back_abyss', deck: dev?.allCards ? CARDS.map(c => c.id) : crew.deck, hp: dev?.botHp || crew.hp, top: dev?.botTop },
     ],
   });
-  current = { match, crewId, dev };
+  current = { match, crewId, dev, control: 'me' };
   store.offline = current;
   store.matchId = match.id;
   location.hash = '#/partida';
@@ -89,7 +100,20 @@ export async function startBotMatch(crewId, dev = null) {
 export function offlineRequest(ev, data) {
   const m = current?.match;
   if (!m) return { ok: false, error: 'No hay ninguna partida sin conexión.' };
-  if (ev === 'match:state') return { ok: true, state: m.viewFor('me') };
+  if (ev === 'match:state') return { ok: true, state: m.viewFor(current.control || 'me') };
+  if (ev === 'match:confirm' && current.dev?.puppet) {
+    if (current.control === 'me') {
+      // Primero colocas tú; luego la pantalla pasa al lado del rival.
+      const r = m.confirm('me', data.placements);
+      if (r.ok && m.phase === 'prep') { current.control = 'bot'; setTimeout(() => emitLocal('match:state', m.viewFor('bot')), 0); }
+      return r;
+    }
+    const was = current.control; current.control = 'me';
+    emitLocal('match:state', m.viewFor('me')); // el combate se ve desde tu lado
+    const r = m.confirm('bot', data.placements);
+    if (!r.ok) { current.control = was; setTimeout(() => emitLocal('match:state', m.viewFor('bot')), 0); }
+    return r;
+  }
   if (ev === 'match:confirm') return m.confirm('me', data.placements);
   if (ev === 'match:surrender') { m.surrender('me'); return { ok: true }; }
   if (ev === 'match:emote') return m.emote('me', data.emote);
@@ -106,3 +130,4 @@ export function devBotPeek() {
   return { hand: bot.hand.map(c => c.cardId), deckLeft: bot.pile?.length ?? null };
 }
 export const currentDev = () => current?.dev || null;
+export const puppetSide = () => (current?.dev?.puppet && current.match.phase === 'prep' && current.control === 'bot') ? 1 : 0;

@@ -451,6 +451,20 @@ export async function renderAdmin(root) {
     const energy = num(0, '4.5rem', { min: 0, max: 30 }), handSize = num(0, '4.5rem', { min: 0, max: 8 });
     const all = h('input', { type: 'checkbox', checked: true }), passive = h('input', { type: 'checkbox' }), reveal = h('input', { type: 'checkbox', checked: true });
     const me = store.me.profile;
+    const puppet = h('input', { type: 'checkbox' });
+    // Selector de cartas concretas que se roban primero (puede repetir cartas).
+    const pickList = title => {
+      const list = [], chips = h('div.chips');
+      const sel = h('select', h('option', { value: '' }, '— elegir carta —'),
+        [...CARDS].sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)).map(c => h('option', { value: c.id }, `${c.cost}⚡ ${c.name} (${c.atk}/${c.hp})`)));
+      const draw = () => clear(chips).append(...(list.length ? list.map((id, i) => h('span.chip', { title: 'Quitar', onclick: () => { list.splice(i, 1); draw(); } }, `${CARD_BY_ID[id].name} ✕`)) : [h('span.muted.small', 'Ninguna: mano al azar')]));
+      sel.onchange = () => { if (sel.value && list.length < 10) list.push(sel.value); else if (list.length >= 10) toast('Máximo 10 cartas.', 'error'); sel.value = ''; draw(); };
+      draw();
+      return { list, el: h('div.picklist', h('b', title), sel, chips) };
+    };
+    const myPick = pickList('Tu mano inicial'), botPick = pickList('Mano inicial del rival');
+    const puppetBox = h('div.grid2', { hidden: true }, myPick.el, botPick.el);
+    puppet.onchange = () => { puppetBox.hidden = !puppet.checked; if (puppet.checked) { passive.checked = false; reveal.checked = false; } };
     clear(box).append(
       h('section.panel',
         h('h2', '🧭 Partida de prueba contra un bot'),
@@ -462,9 +476,13 @@ export async function renderAdmin(root) {
             h('label.check', all, ' Mazo con TODAS las cartas (una de cada)'),
             h('label.check', reveal, ' Ver la mano del bot'),
             h('label.check', passive, ' Bot pasivo (no coloca cartas)'))),
+        h('label.check', puppet, ' 🎭 Yo coloco las cartas de los dos (tú y el rival)'),
+        h('p.small.muted', 'Primero colocas tus cartas y confirmas; luego la pantalla pasa al lado del rival (con borde rojo) y colocas las suyas. Las cartas elegidas se roban primero; si eliges más de las que caben, la mano inicial se agranda (hasta 10). Con «TODAS las cartas», el rival también tiene una de cada.'),
+        puppetBox,
         h('button.btn.gold.big', { onclick: () => startBotMatch(crew.value, {
           myHp: Number(myHp.value) || null, botHp: Number(botHp.value) || null, energy: Number(energy.value) || null, handSize: Number(handSize.value) || null,
-          allCards: all.checked, passiveBot: passive.checked, revealBot: reveal.checked,
+          allCards: all.checked, passiveBot: passive.checked && !puppet.checked, revealBot: reveal.checked,
+          puppet: puppet.checked, myTop: puppet.checked && myPick.list.length ? [...myPick.list] : null, botTop: puppet.checked && botPick.list.length ? [...botPick.list] : null,
         }) }, 'Zarpar')),
       h('section.panel',
         h('h2', '⚡ Atajos para tu cuenta'),
