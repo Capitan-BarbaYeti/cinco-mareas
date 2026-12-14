@@ -50,6 +50,9 @@ export const ABILITIES = {
   pull:         { name: 'Arrastrar',   text: n => `Al entrar, si no tiene a nadie delante, arrastra frente a él al personaje de delante de uno de los carriles enemigos de los lados (al azar)${n ? ` y le hace ${n} de daño` : ''}.` },
   push:         { name: 'Empujar',     text: n => `Al entrar, empuja al personaje de delante de su carril a un carril de al lado (al azar)${n ? ` y le hace ${n} de daño` : ''}. Solo mueve al de delante.` },
   anchor:       { name: 'Ancla',       text: () => 'No puede ser arrastrado ni empujado.' },
+  ghostform:    { name: 'Forma espectral', text: () => 'Al morir no muere: vuelve como Capitán BarbaYeti Espectral, con el mismo ataque y toda su vida.' },
+  sides:        { name: 'Furia lateral', text: () => 'En su primer golpe de cada ronda, golpea también con todo su ataque al de delante de los dos carriles de los lados.' },
+  immune:       { name: 'Inmune',      text: () => 'No le afectan la Red ni el Veneno.' },
   sapper:       { name: 'Petardo',     text: n => `La ronda en que entra, inflige ${n} al personaje de delante enemigo de su carril.` },
 };
 
@@ -189,6 +192,10 @@ export const CARDS = [
     art: 'dutchman', abilities: [{ key: 'revive', value: 1 }, { key: 'summon', value: 2 }], desc: 'Condenado a navegar para siempre. Y a llevarse a quien se cruce.' },
   { id: 'c_calypso',   name: 'Calypso, Señora del Mar', rarity: 'legendaria', cost: 5, atk: 3, hp: 6, bff: true, role: 'equilibrado', set: 'mareas',
     art: 'calypso', abilities: [{ key: 'landing', value: 2 }, { key: 'tavern', value: 1 }, { key: 'net', value: 1 }], desc: 'El mar le obedece. Los piratas, también, si saben lo que les conviene.' },
+  // Carta especial: solo sale en cofres en la arena 10 y con rango Capitán o superior.
+  { id: 'c_barbayeti', name: 'Capitán BarbaYeti',   rarity: 'legendaria', cost: 6, atk: 5, hp: 6, bff: false, role: 'resistente', set: 'garfios',
+    art: 'barbayeti', abilities: [{ key: 'ghostform', value: 1 }], special: 'barbayeti',
+    desc: 'El auténtico. Dicen que ni la muerte se atreve a quitarle la barba.' },
   { id: 'c_esqueleto',  name: 'Esqueleto Pirata',     rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'ataque', set: 'garfios',
     art: 'skeleton', abilities: [{ key: 'revive', value: 1 }], desc: 'Se murió hace cien años, pero nadie se lo ha dicho.' },
   // ---- Expansión "Garfios y Galernas" ----
@@ -243,6 +250,9 @@ export const CARDS = [
 export const TOKENS = [
   { id: 't_esqueleto', name: 'Esqueleto', rarity: 'comun', cost: 0, atk: 1, hp: 1, bff: true, role: 'ataque', token: true,
     art: 'skeleton', abilities: [], desc: 'Vuelve del fondo del mar con ganas de pelea.' },
+  { id: 't_barbayeti_espectral', name: 'Capitán BarbaYeti Espectral', rarity: 'legendaria', cost: 6, atk: 5, hp: 6, bff: false, role: 'resistente', token: true,
+    art: 'barbayeti_ghost', abilities: [{ key: 'anchor', value: 1 }, { key: 'sides', value: 1 }, { key: 'double', value: 1 }, { key: 'pierce', value: 1 }, { key: 'immune', value: 1 }],
+    desc: 'Volvió del fondo del mar más enfadado que nunca. No se puede invocar: es la evolución del Capitán BarbaYeti.' },
 ];
 
 export const CARD_BY_ID = Object.fromEntries([...CARDS, ...TOKENS].map(c => [c.id, c]));

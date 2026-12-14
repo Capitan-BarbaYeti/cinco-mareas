@@ -251,6 +251,7 @@ export function arenaLine(cardId) {
   const n = CARD_ARENA[cardId];
   if (!n) return null;
   const mine = store.me?.arena?.arena || 1;
+  if (CARD_BY_ID[cardId]?.special) return h('p.small.locked-note', `${ARENAS[n - 1].icon} Arena ${n}: ${ARENAS[n - 1].name}. Solo sale en cofres si estás en esa arena y tienes rango Capitán o superior en la temporada.`);
   return h('p.small' + (n > mine ? '.locked-note' : '.muted'), `${ARENAS[n - 1].icon} Arena ${n}: ${ARENAS[n - 1].name}` + (n > mine ? ' — aún no te sale en los cofres (se consigue por intercambio)' : ''));
 }
 

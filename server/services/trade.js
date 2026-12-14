@@ -2,6 +2,7 @@
 import { tradeFee } from '../../shared/arenas.js';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { CARDS, CARD_BY_ID } from '../../shared/cards.js';
+import { specialStatus, isSpecial, specialReason } from './special.js';
 import { HttpError } from '../errors.js';
 
 const eco = () => GAME_CONFIG.economy;
@@ -86,6 +87,8 @@ export async function propose(db, fromId, toName, give, want) {
   await expireTrades(db);
   const open = (await db.one(`SELECT count(*)::int AS n FROM trades WHERE from_id = $1 AND status = 'open'`, [fromId])).n;
   if (open >= eco().maxOpenTrades) throw new HttpError(400, `Ya tienes ${open} ofertas abiertas. Cancela alguna antes.`);
+  if (Object.keys(give).some(isSpecial) && !(await specialStatus(db, to.id)).ok) throw new HttpError(403, specialReason(`${to.username} necesita`));
+  if (Object.keys(want).some(isSpecial) && !(await specialStatus(db, fromId)).ok) throw new HttpError(403, specialReason());
   if (!enough(await spares(db, fromId), give)) throw new HttpError(400, 'No tienes esas cartas repetidas para ofrecer.');
   if (!enough(await spares(db, to.id), want)) throw new HttpError(400, `${to.username} no tiene esas cartas repetidas.`);
   const tr = (await db.many('SELECT id, trophies, coins FROM users WHERE id = ANY($1)', [[fromId, to.id]]));
@@ -131,6 +134,8 @@ export async function respond(db, userId, tradeId, action) {
     const fromSp = tr.from_id === a ? sa : sb, toSp = tr.to_id === a ? sa : sb;
     if (!enough(fromSp, tr.give)) throw new HttpError(409, 'Quien hizo la oferta ya no tiene esas cartas repetidas.');
     if (!enough(toSp, tr.want)) throw new HttpError(409, 'Ya no tienes esas cartas repetidas.');
+    if (Object.keys(tr.give).some(isSpecial) && !(await specialStatus(t, tr.to_id)).ok) throw new HttpError(403, specialReason());
+    if (Object.keys(tr.want).some(isSpecial) && !(await specialStatus(t, tr.from_id)).ok) throw new HttpError(403, specialReason('Quien hizo la oferta necesita'));
     // Peaje por diferencia de copas: lo pagan los dos al aceptar (se recalcula por si cambiaron las copas).
     const us = await t.many('SELECT id, trophies, coins FROM users WHERE id = ANY($1) FOR UPDATE', [[tr.from_id, tr.to_id]]);
     const fee = tradeFee(us[0].trophies, us[1].trophies);

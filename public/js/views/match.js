@@ -481,6 +481,10 @@ export function renderMatch(root) {
         case 'transform': {
           nameOf[e.unit.uid] = e.unit.cardId;
           disp.lanes[e.side] = disp.lanes[e.side].map(l => l.map(u => u.uid === e.uid ? { ...e.unit } : u));
+          if (e.ghost) {
+            addLog(`👻 ¡El Capitán BarbaYeti cae… y vuelve en su forma espectral con ${e.unit.atk}⚔ ${e.unit.hp}❤!`, 'reveal');
+            if (!skip) { SFX.reveal(); flash(e.uid, 'dying'); await wait(450); renderBoard(); flash(e.unit.uid, 'buffed', '¡Espectral!'); } await wait(900); break;
+          }
           addLog(`🎁 ¡El Barril Sorpresa se rompe! Sale ${label(e.unit.uid, e.side)}.`, 'reveal');
           if (!skip) { flash(e.uid, 'dying'); await wait(450); renderBoard(); flash(e.unit.uid, 'buffed', '¡Sorpresa!'); } await wait(800); break;
         }

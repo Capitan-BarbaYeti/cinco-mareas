@@ -62,7 +62,7 @@ export const SFX = {
 const V = {
   parrot: ['parrot'], gull: ['gull'], monkey: ['monkey'], rat: ['rat'], crab: ['crab', 'shieldboy'],
   beast: ['shark', 'kraken', 'octopus', 'leviathan', 'abyssal', 'tamer'],
-  ghost: ['ghostship', 'dutchman', 'drowned', 'wanderer', 'fog', 'hangman', 'gravedigger', 'leech', 'figurehead'],
+  ghost: ['barbayeti_ghost', 'ghostship', 'dutchman', 'drowned', 'wanderer', 'fog', 'hangman', 'gravedigger', 'leech', 'figurehead'],
   bones: ['skeleton', 'skullqueen'],
   magic: ['witch', 'tidewitch', 'whirlwitch', 'siren', 'calypso', 'countess', 'soulfisher'],
   cannon: ['cannon', 'carronade', 'mortar', 'grapeshot', 'twincannon', 'gunner', 'storm'],

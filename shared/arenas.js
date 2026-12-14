@@ -26,10 +26,13 @@ export const ARENAS = [
   { n: 9,  min: 2500, name: 'Abismo del Kraken',           scene: 'deep',  icon: '🦑', reward: { coins: 500, chests: ['chest_capitan', 'chest_capitan'] },
     cards: ['c_bosunhierro', 'c_remolino', 'c_cocinera', 'c_abismo'] },
   { n: 10, min: 3200, name: 'Trono de BarbaYeti',          scene: 'night', icon: '👑', reward: { coins: 1000, chests: ['chest_barbayeti'] },
-    cards: ['c_calypso', 'c_leviatan', 'c_ballena'] },
+    cards: ['c_calypso', 'c_leviatan', 'c_ballena', 'c_barbayeti'] },
 ];
 
 // Cofres que necesitan una arena mínima
+// Requisito extra de las cartas especiales: arena mínima y rango (índice en RANKS: 6 = Capitán).
+export const SPECIAL_RULES = { barbayeti: { arena: 10, rank: 6 } };
+
 export const CHEST_ARENA = { chest_capitan: 2, chest_barbayeti: 5, chest_fantasma: 7 };
 
 export const CARD_ARENA = {};

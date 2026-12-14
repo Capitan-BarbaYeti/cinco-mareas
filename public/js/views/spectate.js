@@ -65,6 +65,9 @@ export async function renderSpectate(root) {
         if (mv) { mv.hp = e.hpAfter; L2[to] = e.t === 'push' && e.back ? [...L2[to], mv] : [mv, ...L2[to]]; }
         addLog(`${e.t === 'pull' ? '🪝' : '💨'} ${name(e.side, e.uid, lanes)} ${e.t === 'pull' ? 'arrastra' : 'empuja'} a ${mv ? CARD_BY_ID[mv.cardId]?.name : 'alguien'} al carril ${to + 1}`);
         SFX.move(e.t); drawBoard(lanes); await sleep(600);
+      } else if (e.t === 'transform') {
+        lanes[e.side] = lanes[e.side].map(l => l.map(u => u.uid === e.uid ? { ...u, ...e.unit } : u));
+        addLog(e.ghost ? `👻 El Capitán BarbaYeti vuelve en su forma espectral.` : `🎁 Sale ${CARD_BY_ID[e.unit.cardId]?.name}.`, 'death'); SFX.reveal(); drawBoard(lanes); await sleep(600);
       } else if (e.t === 'wipe') { addLog('🌊 La marea se lleva a todos.', 'death'); for (const sd of [0, 1]) lanes[sd] = lanes[sd].map(() => []); drawBoard(lanes); await sleep(500);
       } else if (e.t === 'deathblast') { hp[e.targetSide] = e.heroHp; SFX.cannon(); drawBars(hp); await sleep(400); }
       else if (e.t === 'end') { addLog(`Fin de la ronda: ${view.sides[0].username} ${e.heroHp[0]} · ${view.sides[1].username} ${e.heroHp[1]}`, 'round'); }

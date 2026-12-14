@@ -208,10 +208,9 @@ function brute(o, id) {
 
 // ---------- TU PIRATA (personalizable) ----------
 // o = opciones de lookToDraw (shared/pirate.js)
-export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk', crop = false } = {}) {
-  n++;
-  const id = 'p' + n;
-  let body = bg ? scene(o.ghost ? 'night' : sc, id) : '';
+// Figura del pirata sin fondo (sirve para su retrato y para cartas basadas en un pirata)
+export function pirateFigure(o, id) {
+  let body = '';
   if (o.ghost) body += `<circle cx="60" cy="62" r="54" fill="#7ad0b0" opacity=".16"/><circle cx="60" cy="62" r="42" fill="#a8f0d0" opacity=".1"/>`;
   let fig = brute(o, id);
   if (o.parrot) fig += `<g transform="translate(-2 -4)"><path d="M16 96 L22 78 L30 72 L36 76 L34 92 L24 100Z" fill="#c8301e" ${W(1.6)}/><path d="M24 82 L30 76 L34 80 L30 92Z" fill="#2a7a3a" ${W(1.2)}/><path d="M30 72 L36 70 L38 76 L34 76Z" fill="#e8c84a" ${W(1.2)}/><circle cx="31.5" cy="74.5" r="1.3" fill="${INK}"/><path d="M18 98 L12 112 L22 104Z" fill="#2a5aa8" ${W(1.2)}/></g>`;
@@ -220,9 +219,15 @@ export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk', crop =
     fig += `<path d="M98 122 L100 104 L110 104 L112 122Z" fill="${tint(o.coat || '#3a2c26', '#000', .25)}" ${W(1.8)}/><path d="M98 104 L112 104 L110 98 L100 98Z" fill="#4a2e1c" ${W(1.4)}/><path d="M105 98 V84 Q105 70 94 72 Q88 74 90 82" fill="none" stroke="${INK}" stroke-width="6.5" stroke-linecap="round"/><path d="M105 98 V84 Q105 70 94 72 Q88 74 90 82" fill="none" stroke="${metal}" stroke-width="3.6" stroke-linecap="round"/><path d="M103 88 V80" stroke="#fff" stroke-width="1" opacity=".6"/>`;
   }
   if (o.ghost) fig = `<g opacity=".93">${fig}</g><path d="M30 30 q-6 12 0 22 M90 32 q6 12 0 24 M44 100 q-4 10 2 20 M78 102 q4 8 -2 18" stroke="#a8f0d0" stroke-width="2" fill="none" opacity=".7"/>`;
-  body += fig;
+  return body + fig;
+}
+export function pirateSvg(o, { bg = true, size = 256, scene: sc = 'dusk', crop = false } = {}) {
+  n++;
+  const id = 'p' + n;
+  const body = (bg ? scene(o.ghost ? 'night' : sc, id) : '') + pirateFigure(o, id);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop ? '18 8 84 84' : '0 0 120 120'}" width="${size}" height="${size}">${body}</svg>`;
 }
+
 // ---------- objetos ----------
 const PROPS = {
   cutlass: `<path d="M86 108 Q114 70 100 26 Q96 64 80 102Z" fill="${P.steel}" ${st(1.8)}/><path d="M92 96 Q108 66 100 30 Q100 66 88 98Z" fill="#cfd3cc" opacity=".6"/><path d="M98 50 l3 6 M95 66 l3 5" stroke="${P.blood2}" stroke-width="2.2"/><path d="M74 100 h18 l2 7 h-22z" fill="${P.brass}" ${st(1.6)}/><path d="M80 107 v13" stroke="#3a2618" stroke-width="5"/>`,
@@ -755,4 +760,13 @@ export function vecSvg(key, { bg = true, size = 256 } = {}) {
   body += recipe.draw(id);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}">${body}</svg>`;
 }
+// El auténtico Capitán BarbaYeti (carta legendaria y su forma espectral)
+const BY_NORMAL = {"skin": "#e2b690", "face": "gaunt", "mouth": "sneer", "eye": "#3a5a3a", "hairC": "#e8e4d8", "beardC": "#e8e4d8", "browC": "#e8e4d8", "bald": false, "hair": true, "longHair": false, "beard": "long", "stubble": false, "beardSize": "grande", "coat": "#5a1a4a", "shirt": "#e8d8a8", "strap": false, "chain": true, "epaulettes": true, "blood": false, "stripes": false, "royal": true, "hat": "tricorn", "hatC": "#1d1614", "patch": true, "deadEye": false, "monocle": false, "hook": "garfio_oro", "earring": true, "scars": ["cheek"], "tattoo": false, "goldTooth": true, "pipe": true, "parrot": false, "ghost": false, "brow": "scowl", "nose": "crooked"};
+const BY_GHOST = {"skin": "#9fd0b8", "face": "gaunt", "mouth": "sneer", "eye": "#a8f0d0", "hairC": "#e8e4d8", "beardC": "#e8e4d8", "browC": "#e8e4d8", "bald": false, "hair": true, "longHair": false, "beard": "long", "stubble": false, "beardSize": "grande", "coat": "#5a1a4a", "shirt": "#e8d8a8", "strap": false, "chain": true, "epaulettes": true, "blood": false, "stripes": false, "royal": true, "hat": "tricorn", "hatC": "#1d1614", "patch": true, "deadEye": false, "monocle": false, "hook": "garfio_oro", "earring": true, "scars": ["cheek"], "tattoo": false, "goldTooth": true, "pipe": true, "parrot": false, "ghost": true, "brow": "scowl", "nose": "crooked", "sick": false, "rim": "#a8f0d0"};
+Object.assign(ART, {
+  barbayeti: { scene: 'dusk', draw: id => pirateFigure(BY_NORMAL, id) },
+  barbayeti_ghost: { scene: 'night', draw: id => pirateFigure(BY_GHOST, id) },
+});
+
 export const VEC_KEYS = Object.keys(ART);
+

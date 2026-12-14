@@ -85,7 +85,7 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
     const loc = where.get(target.uid);
     events.push({ t: 'hit', lane: loc ? loc.L : extra.lane, srcLane: where.get(attacker.uid)?.L, step: extra.step, side: aSide, src: attacker.uid,
       targetSide: tSide, target: target.uid, dmg, hpAfter: target.hp, execute: wounded && ab(attacker, 'execute') > 0 || undefined, dodged: dodged || undefined, ...extra.flags });
-    if (ab(attacker, 'net') && dmg > 0 && target.hp > 0 && !target.stunned) {
+    if (ab(attacker, 'net') && dmg > 0 && target.hp > 0 && !target.stunned && !ab(target, 'immune')) {
       target.stunned = true;
       events.push({ t: 'netted', side: tSide, uid: target.uid });
     }
@@ -95,7 +95,7 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
       if (amount > 0) { attacker.hp += amount; events.push({ t: 'lifesteal', side: aSide, uid: attacker.uid, amount, hpAfter: attacker.hp }); }
     }
     const pz = ab(attacker, 'poison');
-    if (pz && dmg > 0 && target.hp > 0 && (target.poison || 0) < pz) {
+    if (pz && dmg > 0 && target.hp > 0 && (target.poison || 0) < pz && !ab(target, 'immune')) {
       target.poison = pz;
       events.push({ t: 'poisoned', side: tSide, uid: target.uid, amount: pz });
     }
@@ -115,6 +115,14 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
         const lane = sides[s].lanes[L];
         for (const u of [...lane]) {
           if (u.hp > 0 || u.dead) continue;
+          // Forma espectral: vuelve como su versión espectral, mismo ataque y vida llena.
+          if (ab(u, 'ghostform') && !u.ghosted) {
+            const g = CARD_BY_ID.t_barbayeti_espectral;
+            Object.assign(u, { cardId: g.id, name: g.name, abilities: g.abilities, bff: false, hp: u.maxHp, poison: 0, ghosted: true });
+            delete u.stunned; delete u.killedBy;
+            events.push({ t: 'transform', ghost: true, lane: L, side: s, uid: u.uid, unit: { uid: u.uid, cardId: u.cardId, atk: u.atk, hp: u.hp, maxHp: u.maxHp, bff: false } });
+            continue;
+          }
           if (ab(u, 'revive') && !u.revived) {
             u.revived = true; u.hp = 1; u.poison = 0;
             events.push({ t: 'revive', lane: L, side: s, uid: u.uid, hpAfter: 1 });
@@ -217,7 +225,7 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
           if (amount > 0) events.push({ t: 'leech', side: h.s, uid: h.attacker.uid, amount, heroHp: sides[h.s].heroHp });
         }
       }
-      const cl = ab(h.attacker, 'cleave');
+      const cl = ab(h.attacker, 'cleave') || (ab(h.attacker, 'sides') && h.step !== 'double' ? h.atk : 0); // a los lados golpea una vez
       if (cl && h.atk > 0) extraLanes = extraLanes.concat(splash(h.attacker, h.s, L, cl, 'cleave'));
     }
     removeDead([L, ...extraLanes]);
