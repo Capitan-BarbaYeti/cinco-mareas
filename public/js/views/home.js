@@ -67,6 +67,10 @@ export async function renderHome(root) {
   const onlineEl = h('p.muted.small');
   const updOnline = () => { onlineEl.textContent = store.online != null ? `${store.online} pirata(s) conectado(s) ahora mismo.` : ''; };
   updOnline(); offs.push(on('online', updOnline));
+  const giftSlot = h('div.gift-slot');
+  const drawGifts = () => clear(giftSlot).append(giftPanel(store.me, () => refreshMe().then(drawGifts).then(drawDaily)));
+  drawGifts();
+  offs.push(on('gift:update', () => refreshMe().then(drawGifts).catch(() => {})));
   const dailySlot = h('div.daily-slot');
   const drawDaily = () => clear(dailySlot).append(dailyPanel(store.me, () => refreshMe().then(drawDaily)));
   drawDaily();
@@ -75,6 +79,7 @@ export async function renderHome(root) {
   officialTournamentsPanel().then(el => { if (el) tourSlot.append(el); });
   offs.push(on('tournament:update', () => officialTournamentsPanel().then(el => { clear(tourSlot); if (el) tourSlot.append(el); })));
   clear(root).append(h('div.home',
+    giftSlot,
     tourSlot,
     h('section.panel.hero-panel',
       h('div.hero-left', String(p.avatar || '').startsWith('card:') && CARD_BY_ID[p.avatar.slice(5)]
@@ -148,4 +153,27 @@ function dailyPanel(me, reload) {
         const r = await api(`/missions/${i}/claim`, { method: 'POST' }); toast(`+${r.reward} doblones`); SFX.coins(); reload();
       }) }, `Recoger ${m.reward} ●`) : h('span.small.reward', `${m.reward} ●`)))),
     h('p.small.muted', 'Cuentan las partidas online, contra bots y de torneo de 2 rondas o más.'));
+}
+
+// Cofres regalados: se abren cuando quieras (uno o todos los de un tipo).
+function giftPanel(me, reload) {
+  const gifts = me.gifts || [];
+  if (!gifts.length) return null;
+  const groups = {};
+  for (const g of gifts) (groups[g.chestId] ||= []).push(g);
+  const open = async (btn, body) => busy(btn, async () => {
+    const r = await api('/gifts/open', { method: 'POST', body });
+    const { openChests } = await import('./shop.js');
+    await openChests(r.opened, me.collection || {});
+    await reload();
+  });
+  return h('section.panel.gifts',
+    h('h2', `🎁 Tienes ${gifts.length} cofre(s) de regalo`),
+    h('div.gift-row', Object.entries(groups).map(([cid, list]) => h('div.gift-item',
+      h('div.gift-art', { html: artImg(cid, { bg: false }) }),
+      h('div', h('b', `${list[0].name}${list.length > 1 ? ` ×${list.length}` : ''}`),
+        list.find(g => g.note) ? h('p.small', `«${list.find(g => g.note).note}»`) : null,
+        list[0].from ? h('p.small.muted', `De: ${list[0].from}`) : null,
+        h('div.row', h('button.btn.gold.small', { onclick: e => open(e.target, { ids: [list[0].id] }) }, 'Abrir'),
+          list.length > 1 ? h('button.btn.small', { onclick: e => open(e.target, { chestId: cid }) }, `Abrir todos (${Math.min(list.length, 30)})`) : null))))));
 }

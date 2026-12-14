@@ -9,7 +9,8 @@ export function shopCatalog(owned = []) {
   const ownedSet = new Set(owned);
   const eco = GAME_CONFIG.economy;
   return {
-    chests: eco.chests.map(c => ({ id: c.id, name: c.name, price: c.price, size: c.size, odds: c.odds, guarantee: c.guarantee || null })),
+    chests: eco.chests.map(c => ({ id: c.id, name: c.name, price: c.price, size: c.size, odds: c.odds, guarantee: c.guarantee || null, pool: c.pool || null, refundChance: c.refundChance || 0 })),
+    maxChestsAtOnce: eco.maxChestsAtOnce || 10,
     cards: eco.shopCards.map(id => CARD_BY_ID[id]).filter(Boolean).map(c => ({ id: c.id, price: eco.cardPrice[c.rarity] })),
     cosmetics: COSMETICS.filter(c => !c.free).map(c => ({ id: c.id, price: c.price, owned: ownedSet.has(c.id) })),
   };
@@ -21,8 +22,13 @@ function rollRarity(odds) {
   for (const rar of RARITIES) { acc += odds[rar] || 0; if (r < acc) return rar; }
   return 'comun';
 }
-function cardOf(rar) {
-  const pool = CARDS.filter(c => c.rarity === rar);
+function cardOf(rar, only) {
+  let pool = CARDS.filter(c => c.rarity === rar && (!only || only.includes(c.id)));
+  if (!pool.length && only) { // sin cartas de esa rareza en el cofre: la más cercana que haya
+    const want = RARITIES.indexOf(rar);
+    const avail = [...new Set(CARDS.filter(c => only.includes(c.id)).map(c => c.rarity))].sort((a, b) => Math.abs(RARITIES.indexOf(a) - want) - Math.abs(RARITIES.indexOf(b) - want));
+    pool = CARDS.filter(c => c.rarity === avail[0] && only.includes(c.id));
+  }
   return pool[randomInt(0, pool.length)];
 }
 // Tira las cartas de un cofre. Si tiene garantía y no ha salido nada de esa
@@ -37,7 +43,7 @@ export function rollChest(chest) {
       rars[low] = chest.guarantee;
     }
   }
-  return rars.map(cardOf);
+  return rars.map(r => cardOf(r, chest.pool));
 }
 
 async function spend(t, userId, price, reason, detail) {
@@ -56,7 +62,7 @@ async function addCard(t, userId, cardId, n = 1) {
 }
 
 // kind: 'card' | 'pack' | 'hero' | 'cosmetic'
-export async function buy(db, userId, kind, itemId) {
+export async function buy(db, userId, kind, itemId, count = 1) {
   const eco = GAME_CONFIG.economy;
   return db.tx(async t => {
     if (kind === 'card') {
@@ -71,12 +77,19 @@ export async function buy(db, userId, kind, itemId) {
     if (kind === 'pack' || kind === 'chest') {
       const chest = eco.chests.find(c => c.id === itemId);
       if (!chest) throw new HttpError(400, 'Cofre inexistente.');
-      const cards = rollChest(chest);
-      const granted = cards.map(c => c.id);
-      const coins = await spend(t, userId, chest.price, 'compra_cofre', { chest: chest.id, granted });
+      const n = Math.max(1, Math.min(eco.maxChestsAtOnce || 10, Math.trunc(Number(count) || 1)));
+      const opened = Array.from({ length: n }, () => ({ chest: chest.id, granted: rollChest(chest).map(c => c.id),
+        refund: chest.refundChance && randomInt(0, 1_000_000) < chest.refundChance * 1_000_000 ? chest.price : 0 }));
+      const granted = opened.flatMap(o => o.granted);
+      let coins = await spend(t, userId, chest.price * n, 'compra_cofre', { chest: chest.id, n, granted });
       for (const id of granted) await addCard(t, userId, id);
-      // El orden de revelación lo decide el navegador (lo especial, al final).
-      return { coins, granted, chest: chest.id };
+      const refund = opened.reduce((a, o) => a + o.refund, 0);
+      if (refund) {
+        coins = (await t.one('UPDATE users SET coins = coins + $1 WHERE id = $2 RETURNING coins', [refund, userId])).coins;
+        await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'cofre_oro_devuelto', $3)`, [userId, refund, JSON.stringify({ chest: chest.id })]);
+      }
+      // El orden de revelación lo decide el navegador.
+      return { coins, granted, chest: chest.id, opened, refund };
     }
     if (kind === 'pirate') {
       const [cat, id] = String(itemId || '').split(':');
@@ -112,5 +125,41 @@ export async function completeTutorial(db, userId) {
     for (const id of granted) await addCard(t, userId, id);
     await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, 0, 'tutorial_cofre', $2)`, [userId, JSON.stringify({ chest: chest.id, granted })]);
     return { granted, chest: chest.id };
+  });
+}
+
+// ---------- Cofres regalados ----------
+export async function giftChests(db, userIds, chestId, count, note, fromName) {
+  const chest = GAME_CONFIG.economy.chests.find(c => c.id === chestId);
+  if (!chest) throw new HttpError(400, 'Cofre inexistente.');
+  const n = Math.max(1, Math.min(20, Math.trunc(Number(count) || 1)));
+  await db.tx(async t => {
+    for (const uid of userIds) for (let i = 0; i < n; i++)
+      await t.query('INSERT INTO gift_chests (user_id, chest_id, note, from_name) VALUES ($1, $2, $3, $4)', [uid, chest.id, note || null, fromName || null]);
+  });
+  return { chest, n };
+}
+export async function listGiftChests(db, userId) {
+  const rows = await db.many('SELECT id, chest_id, note, from_name, created_at FROM gift_chests WHERE user_id = $1 AND opened_at IS NULL ORDER BY id', [userId]);
+  return rows.map(r => ({ id: r.id, chestId: r.chest_id, name: GAME_CONFIG.economy.chests.find(c => c.id === r.chest_id)?.name || 'Cofre', note: r.note, from: r.from_name, at: r.created_at }));
+}
+// Abre los regalos indicados (o todos los de un tipo si chestId) y da las cartas.
+export async function openGiftChests(db, userId, { ids, chestId } = {}) {
+  return db.tx(async t => {
+    const rows = await t.many(`SELECT id, chest_id FROM gift_chests WHERE user_id = $1 AND opened_at IS NULL
+      AND ($2::int[] IS NULL OR id = ANY($2)) AND ($3::text IS NULL OR chest_id = $3) ORDER BY id LIMIT 30 FOR UPDATE`,
+      [userId, Array.isArray(ids) ? ids.map(Number).filter(Number.isInteger) : null, chestId || null]);
+    if (!rows.length) throw new HttpError(404, 'No tienes ese cofre por abrir.');
+    const opened = [];
+    for (const r of rows) {
+      const chest = GAME_CONFIG.economy.chests.find(c => c.id === r.chest_id);
+      if (!chest) continue;
+      const granted = rollChest(chest).map(c => c.id);
+      for (const id of granted) await addCard(t, userId, id);
+      await t.query('UPDATE gift_chests SET opened_at = now() WHERE id = $1', [r.id]);
+      await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, 0, 'cofre_regalo', $2)`, [userId, JSON.stringify({ chest: chest.id, granted })]);
+      opened.push({ chest: chest.id, granted, refund: 0 });
+    }
+    return { opened };
   });
 }

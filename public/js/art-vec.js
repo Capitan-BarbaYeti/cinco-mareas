@@ -443,10 +443,13 @@ function emoteFace(kind) {
 
 // ---------- cofres de la tienda ----------
 function chestArt(kind) {
-  const wood = kind === 'capitan' ? '#5a1a14' : kind === 'naufrago' ? '#4a4a38' : '#6a4422';
+  const wood = { capitan: '#5a1a14', naufrago: '#4a4a38', fantasma: '#2a4a44', oro: '#c8962a', barbayeti: '#cfe4ee' }[kind] || '#6a4422';
   const wood2 = shadow(wood);
-  const metal = kind === 'capitan' ? P.gold : kind === 'naufrago' ? '#5a7a6a' : '#55534c';
+  const metal = { capitan: P.gold, naufrago: '#5a7a6a', fantasma: '#7ad0b0', oro: '#ffe08a', barbayeti: '#6aa8d8' }[kind] || '#55534c';
   let s = `<ellipse cx="60" cy="108" rx="48" ry="7" fill="#000" opacity=".45"/>`;
+  if (kind === 'fantasma') s += `<ellipse cx="60" cy="62" rx="56" ry="50" fill="#7ad0b0" opacity=".16"/>`;
+  if (kind === 'oro') s += `<ellipse cx="60" cy="62" rx="56" ry="50" fill="#ffd25a" opacity=".18"/>`;
+  if (kind === 'barbayeti') s += `<ellipse cx="60" cy="62" rx="56" ry="50" fill="#bfe8ff" opacity=".22"/>`;
   // cuerpo
   s += `<path d="M14 58 L106 58 L102 104 L18 104Z" fill="${wood}" ${st(2.6)}/>`;
   s += `<path d="M82 58 L106 58 L102 104 L84 104 Q88 80 82 58Z" fill="${wood2}"/>`;
@@ -459,7 +462,23 @@ function chestArt(kind) {
   for (const x of [26, 94]) s += `<path d="M${x - 5} 22 Q${x - 6} 40 ${x - 5} 104 L${x + 5} 104 Q${x + 6} 40 ${x + 5} 22Z" fill="${metal}" ${st(1.8)}/><circle cx="${x}" cy="66" r="1.8" fill="${INK}"/><circle cx="${x}" cy="96" r="1.8" fill="${INK}"/>`;
   s += `<path d="M10 56 H110 V62 H10Z" fill="${metal}" ${st(1.8)}/>`;
   s += `<rect x="50" y="54" width="20" height="22" rx="3" fill="${metal}" ${st(2)}/><path d="M60 62 v8" stroke="${INK}" stroke-width="3"/><circle cx="60" cy="62" r="3" fill="${INK}"/>`;
-  if (kind === 'normal') {
+  if (kind === 'fantasma') {
+    s += `<path d="M14 58 L106 58 L102 104 L18 104Z M12 58 Q14 22 60 20 Q106 22 108 58Z" fill="#a8f0d0" opacity=".12"/>`;
+    s += `<path d="M6 70 Q14 82 8 96 M112 66 Q104 80 112 94" stroke="#7a8a86" stroke-width="3" stroke-dasharray="4 2" fill="none"/>`;
+    s += `<g transform="translate(60 40)"><path d="M-9 2 Q-9 -10 0 -10 Q9 -10 9 2 Q9 7 5 8 L5 11 L-5 11 L-5 8 Q-9 7 -9 2Z" fill="#d8f0e4" ${st(1.4)}/><circle cx="-3.5" cy="0" r="2.6" fill="#7af0c8"/><circle cx="3.5" cy="0" r="2.6" fill="#7af0c8"/></g>`;
+    s += `<path d="M24 22 q-6 -10 2 -18 M96 24 q6 -10 -2 -18 M44 104 q-4 8 2 14 M78 104 q4 8 -2 14" stroke="#a8f0d0" stroke-width="2.2" fill="none" opacity=".8"/>`;
+  } else if (kind === 'oro') {
+    s += `<path d="M24 50 Q30 30 54 26" stroke="#fff6c0" stroke-width="3" fill="none" opacity=".8"/>`;
+    for (const [x, y] of [[20, 108], [32, 112], [92, 110], [104, 106], [82, 114]]) s += `<ellipse cx="${x}" cy="${y}" rx="6" ry="3.5" fill="${P.gold}" ${st(1)}/>`;
+    for (const [x, y] of [[16, 30], [104, 36], [60, 8], [10, 80]]) s += `<path d="M${x} ${y - 6} l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2z" fill="#fff6c0"/>`;
+    s += `<text x="60" y="96" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="14" fill="#7a5a10">●</text>`;
+  } else if (kind === 'barbayeti') {
+    // barba de yeti colgando del cierre, escarcha y corona
+    s += `<path d="M44 74 Q42 96 50 112 Q54 104 56 116 Q60 106 64 116 Q66 104 70 112 Q78 96 76 74 Q60 82 44 74Z" fill="#f4f8fb" ${st(1.8)}/><path d="M50 84 q2 12 0 20 M60 86 v22 M70 84 q-2 12 0 20" stroke="#b8d0de" stroke-width="1.4" fill="none"/>`;
+    s += `<path d="M12 58 Q14 22 60 20 Q106 22 108 58 L100 62 L94 56 L86 63 L78 56 L70 63 L60 56 L50 63 L42 56 L34 63 L26 56 L18 62Z" fill="#ffffff" opacity=".55"/>`;
+    s += `<path d="M38 20 L44 4 L52 16 L60 0 L68 16 L76 4 L82 20Z" fill="${P.gold}" ${st(1.6)}/><circle cx="60" cy="9" r="2.4" fill="#6ab0ff" ${st(.8)}/>`;
+    for (const [x, y] of [[14, 36], [106, 40], [8, 90], [112, 92]]) s += `<path d="M${x} ${y - 6} V${y + 6} M${x - 5} ${y - 3} L${x + 5} ${y + 3} M${x + 5} ${y - 3} L${x - 5} ${y + 3}" stroke="#e8f6ff" stroke-width="1.8"/>`;
+  } else if (kind === 'normal') {
     s += `<path d="M36 80 l6 10 M70 92 l8 -6" stroke="${INK}" stroke-width="1.6"/>`;
   } else if (kind === 'naufrago') {
     s += `<path d="M18 104 q4 -14 -2 -24 M30 104 q2 -10 -4 -16 M98 104 q-2 -14 4 -22" stroke="#3a7a3a" stroke-width="3" fill="none"/>`;
@@ -522,6 +541,9 @@ const ART = {
   chest_normal:   { draw: () => chestArt('normal') },
   chest_naufrago: { draw: () => chestArt('naufrago') },
   chest_capitan:  { draw: () => chestArt('capitan') },
+  chest_fantasma: { draw: () => chestArt('fantasma') },
+  chest_oro:      { draw: () => chestArt('oro') },
+  chest_barbayeti: { draw: () => chestArt('barbayeti') },
   emote_happy: { draw: () => emoteFace('happy') },
   emote_sad:   { draw: () => emoteFace('sad') },
   emote_angry: { draw: () => emoteFace('angry') },

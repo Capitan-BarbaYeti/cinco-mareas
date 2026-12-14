@@ -55,6 +55,7 @@ export const GAME_CONFIG = {
     startingCoins: 300,
     cardPrice: { comun: 60, rara: 150, epica: 350, legendaria: 800 },
     // Cofres: cada carta sale con estas probabilidades. "guarantee": al menos una carta de esa rareza o mejor.
+    maxChestsAtOnce: 10,
     chests: [
       { id: 'chest_normal',   name: 'Cofre normal',          price: 150, size: 3, art: 'chest',
         odds: { comun: 0.70, rara: 0.24, epica: 0.05, legendaria: 0.01 } },
@@ -62,6 +63,17 @@ export const GAME_CONFIG = {
         odds: { comun: 0.50, rara: 0.33, epica: 0.13, legendaria: 0.04 } },
       { id: 'chest_capitan',  name: 'Cofre del Capitán',     price: 800, size: 5, art: 'chest', guarantee: 'epica',
         odds: { comun: 0.30, rara: 0.40, epica: 0.22, legendaria: 0.08 } },
+      // Mismas probabilidades que el normal, pero solo cartas fantasmales (y el Esqueleto Pirata).
+      { id: 'chest_fantasma', name: 'Cofre Fantasmal',       price: 150, size: 3, art: 'chest',
+        odds: { comun: 0.70, rara: 0.24, epica: 0.05, legendaria: 0.01 },
+        pool: ['c_esqueleto', 'c_corsaria', 'c_enterrador', 'c_mascaron', 'c_pescalmas', 'c_verdugo',
+               'c_ahogado', 'c_errante', 'c_condesa', 'c_galeon', 'c_holandes', 'c_reina'] },
+      // Un cofre normal con una pequeña probabilidad de devolverte lo que te ha costado.
+      { id: 'chest_oro',      name: 'Cofre de Oro',          price: 170, size: 3, art: 'chest', refundChance: 0.06,
+        odds: { comun: 0.70, rara: 0.24, epica: 0.05, legendaria: 0.01 } },
+      // Carísimo: solo 2 cartas, cada una 50 % legendaria y 50 % rara.
+      { id: 'chest_barbayeti', name: 'Cofre de BarbaYeti',   price: 1500, size: 2, art: 'chest',
+        odds: { comun: 0, rara: 0.50, epica: 0, legendaria: 0.50 } },
     ],
     // Cartas sueltas que siempre se pueden comprar (las demás, solo en cofres).
     shopCards: ['c_tuerto', 'c_cangrejo', 'c_contramaestre', 'c_arponero'],

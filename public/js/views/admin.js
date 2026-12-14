@@ -1,11 +1,12 @@
 // Panel de administrador y herramientas de desarrollador (solo cuentas administradoras).
 import { store, h, clear, api, toast, busy, confirmBox, timeLeft, avatarEl, modal } from '../core.js';
 import { PIRATE_CATS } from '/shared/pirate.js';
+import { GAME_CONFIG } from '/shared/config.js';
+const chestSel = () => h('select', GAME_CONFIG.economy.chests.map(c => h('option', { value: c.id }, `${c.name} (${c.price} ●)`)));
 import { CARDS, CARD_BY_ID, HEROES, COSMETICS, RARITY_LABEL, abilityText } from '/shared/cards.js';
 import { resolveCombat } from '/shared/combat.js';
 import { validateFormation } from '/shared/formation.js';
 import { CREWS } from '/shared/bots.js';
-import { GAME_CONFIG } from '/shared/config.js';
 import { startBotMatch } from '../offline.js';
 
 const fmt = d => d ? new Date(d).toLocaleString('es-ES') : '—';
@@ -127,6 +128,17 @@ export async function renderAdmin(root) {
             if (!(await confirmBox('Regalo a todos', `Todos los jugadores (no suspendidos) recibirán ${giftN.value} doblones. ¿Continuar?`, 'Regalar'))) return;
             busy(e.target, async () => { const r = await api('/admin/bulk/coins', { method: 'POST', body: { amount: Number(giftN.value), note: giftNote.value } }); toast(`Regalo enviado a ${r.players} jugadores.`); again(); });
           } }, 'Regalar'))),
+      (() => {
+        const sel = chestSel(), n = num(1, '4.5rem', { min: 1, max: 20 }), note = h('input', { placeholder: 'Mensaje (opcional)', maxlength: 100 });
+        return h('section.panel',
+          h('h2', '🎁 Regalo de cofres a todos'),
+          h('p.small.muted', 'A cada jugador le aparece en Inicio para abrirlo cuando quiera.'),
+          h('div.row.wrap', sel, h('label.inline', 'Cantidad', n), note,
+            h('button.btn.small.gold', { onclick: async e => {
+              if (!(await confirmBox('Cofres para todos', `Todos los jugadores (no suspendidos) recibirán ${n.value} × ${sel.selectedOptions[0].textContent}. ¿Continuar?`, 'Regalar'))) return;
+              busy(e.target, async () => { const r = await api('/admin/bulk/chests', { method: 'POST', body: { chestId: sel.value, count: Number(n.value), note: note.value } }); toast(`Cofres enviados a ${r.players} jugadores.`); });
+            } }, 'Regalar cofres')));
+      })(),
       h('section.panel',
         h('h2', `Temporada: ${o.season.name}`), h('p.small.muted', `Termina en ${timeLeft(o.season.endsAt)}`),
         h('button.btn.danger.small', { onclick: async e => {
@@ -199,6 +211,12 @@ export async function renderAdmin(root) {
           h('button.btn.small.gold', { onclick: e => busy(e.target, async () => { await api(`/admin/users/${id}/coins`, { method: 'POST', body: { amount: Number(coinsIn.value) } }); toast('Doblones añadidos.'); refresh(); }) }, 'Dar'),
           h('button.btn.small.danger', { onclick: e => busy(e.target, async () => { await api(`/admin/users/${id}/coins`, { method: 'POST', body: { amount: -Number(coinsIn.value) } }); toast('Doblones quitados.'); refresh(); }) }, 'Quitar')),
 
+        (() => {
+          const sel = chestSel(), n = num(1, '4.5rem', { min: 1, max: 20 }), note = h('input', { placeholder: 'Mensaje (opcional)', maxlength: 100 });
+          return h('div', h('h3', '🎁 Regalar cofres'),
+            h('div.row.wrap', sel, n, note,
+              h('button.btn.small.gold', { onclick: e => busy(e.target, async () => { const r = await api(`/admin/users/${id}/chests`, { method: 'POST', body: { chestId: sel.value, count: Number(n.value), note: note.value } }); toast(`${r.n} cofre(s) enviados a ${u.username}. Le llega un aviso.`); }) }, 'Enviar')));
+        })(),
         h('h3', 'Cartas'),
         h('div.row.wrap', cardSel, cardN,
           h('button.btn.small.gold', { onclick: e => busy(e.target, async () => { await api(`/admin/users/${id}/cards`, { method: 'POST', body: { cardId: cardSel.value, amount: Number(cardN.value) } }); toast('Cartas añadidas.'); refresh(); }) }, 'Dar'),

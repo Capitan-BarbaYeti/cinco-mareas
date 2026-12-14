@@ -10,9 +10,9 @@ const U = (cardId, over = {}) => { const c = CARD_BY_ID[cardId]; return { uid: '
 const board = (lanes) => Array.from({ length: 5 }, (_, i) => lanes[i] || []);
 const run = (a, b, hpA = 20, hpB = 20) => resolveCombat([{ heroHp: hpA, maxHp: 20, lanes: board(a) }, { heroHp: hpB, maxHp: 20, lanes: board(b) }]);
 
-test('catálogo: 78 cartas, ids únicos y todas las habilidades existen', () => {
-  assert.equal(CARDS.length, 78);
-  assert.equal(new Set(CARDS.map(c => c.id)).size, 78);
+test('catálogo: 79 cartas, ids únicos y todas las habilidades existen', () => {
+  assert.equal(CARDS.length, 79);
+  assert.equal(new Set(CARDS.map(c => c.id)).size, 79);
   for (const c of CARDS) for (const a of c.abilities) assert.ok(ABILITIES[a.key], `${c.id}: ${a.key}`);
 });
 

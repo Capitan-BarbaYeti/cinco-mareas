@@ -58,11 +58,11 @@ export function createApi(db, lobby) {
     const uid = req.user.id;
     // Todo lo que no depende de otra cosa se pide a la vez (antes iba en fila y tardaba).
     await trade.unlockPortraits(db, uid);
-    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday, dailyMissions, streak] = await Promise.all([
+    const [profile, ov, fr, inv, decks, seasonPayouts, portraits, collection, refCode, refStats, botsToday, dailyMissions, streak, gifts] = await Promise.all([
       accounts.getProfile(db, uid), seasons.seasonOverview(db, uid), friends.listFriends(db, uid, lobby.isOnline, id => lobby.userMatch.has(id)), lobby.listInvites(uid),
       coll.listDecks(db, uid), seasons.unseenPayouts(db, uid), trade.listPortraits(db, uid), coll.getCollection(db, uid),
       progress.ensureRefCode(db, uid), progress.referralStats(db, uid), progress.botRewardsToday(db, uid),
-      missions.today(db, uid), missions.streakInfo(db, uid),
+      missions.today(db, uid), missions.streakInfo(db, uid), shop.listGiftChests(db, uid),
     ]);
     // Piel «Capitán Fantasma»: se gana al llegar al rango y se queda para siempre.
     if (rankInfo(ov.me.points).index >= GHOST_RANK && !profile.owned.includes('px:piel:fantasma')) {
@@ -74,6 +74,7 @@ export function createApi(db, lobby) {
     if (fr.incoming.length) notifications.push({ kind: 'friend', text: `Tienes ${fr.incoming.length} solicitud(es) de amistad.`, go: 'amigos' });
     if (inv.invites.length) notifications.push({ kind: 'invite', text: `Tienes ${inv.invites.length} invitación(es) a partida.`, go: 'amigos' });
     const pendingTiers = ov.tiers.filter(t => t.available);
+    if (gifts.length) notifications.push({ kind: 'gift', text: `🎁 Tienes ${gifts.length} cofre(s) de regalo por abrir.`, go: 'inicio' });
     if (pendingTiers.length) notifications.push({ kind: 'reward', text: `Tienes ${pendingTiers.length} recompensa(s) de temporada por recoger.`, go: 'temporada' });
     const active = decks.find(d => d.active);
     if (!active || !active.valid) notifications.push({ kind: 'deck', text: 'Tu mazo activo no es válido: revísalo en la colección.', go: 'coleccion' });
@@ -86,10 +87,12 @@ export function createApi(db, lobby) {
       bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: botsToday },
       inMatch: lobby.userMatch.get(uid) || null,
       daily: { missions: dailyMissions, streak },
+      gifts,
     };
   }));
   r.post('/missions/:idx/claim', auth, wrap(async req => ({ ok: true, ...(await missions.claim(db, req.user.id, Number(req.params.idx))) })));
   r.post('/streak/claim', auth, wrap(async req => ({ ok: true, ...(await missions.claimStreak(db, req.user.id)) })));
+  r.post('/gifts/open', auth, wrap(async req => ({ ok: true, ...(await shop.openGiftChests(db, req.user.id, req.body || {})) })));
   r.post('/tutorial/complete', auth, wrap(async req => ({ ok: true, ...(await shop.completeTutorial(db, req.user.id)) })));
   r.put('/me', auth, wrap(async req => ({ ok: true, profile: await accounts.updateProfile(db, req.user.id, req.body || {}) })));
 
@@ -109,7 +112,7 @@ export function createApi(db, lobby) {
     return ids;
   };
   r.post('/shop/buy', auth, wrap(async req => {
-    const r2 = await shop.buy(db, req.user.id, req.body?.kind, req.body?.itemId);
+    const r2 = await shop.buy(db, req.user.id, req.body?.kind, req.body?.itemId, req.body?.count);
     return { ok: true, ...r2, portraits: await portraitNotice(req.user.id) };
   }));
 

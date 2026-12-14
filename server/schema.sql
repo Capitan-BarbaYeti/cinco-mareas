@@ -309,3 +309,15 @@ CREATE TABLE IF NOT EXISTS daily_missions (
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS streak INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_claim_day DATE;
+
+-- Cofres regalados por el administrador: se abren cuando el jugador quiera
+CREATE TABLE IF NOT EXISTS gift_chests (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chest_id   TEXT NOT NULL,
+  note       TEXT,
+  from_name  TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  opened_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS gift_chests_user ON gift_chests (user_id) WHERE opened_at IS NULL;

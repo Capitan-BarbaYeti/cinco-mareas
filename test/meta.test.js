@@ -49,7 +49,7 @@ test('tienda: cofres, cartas fijas, saldo y sin gastar dos veces', async () => {
   assert.equal(poor.ok, false); assert.match(poor.error, /suficientes/);
   const shop = (await p.api('/shop')).shop;
   assert.deepEqual(shop.cards.map(c => c.id), ['c_tuerto', 'c_cangrejo', 'c_contramaestre', 'c_arponero']);
-  assert.equal(shop.chests.length, 3);
+  assert.equal(shop.chests.length, 6);
   // Tres compras simultáneas de 150 con 300 doblones: solo dos pueden salir bien.
   const rs = await Promise.all([
     p.api('/shop/buy', { method: 'POST', body: { kind: 'chest', itemId: 'chest_normal' } }),

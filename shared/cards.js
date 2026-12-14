@@ -189,6 +189,8 @@ export const CARDS = [
     art: 'dutchman', abilities: [{ key: 'revive', value: 1 }, { key: 'summon', value: 2 }], desc: 'Condenado a navegar para siempre. Y a llevarse a quien se cruce.' },
   { id: 'c_calypso',   name: 'Calypso, Señora del Mar', rarity: 'legendaria', cost: 5, atk: 3, hp: 6, bff: true, role: 'equilibrado', set: 'mareas',
     art: 'calypso', abilities: [{ key: 'landing', value: 2 }, { key: 'tavern', value: 1 }, { key: 'net', value: 1 }], desc: 'El mar le obedece. Los piratas, también, si saben lo que les conviene.' },
+  { id: 'c_esqueleto',  name: 'Esqueleto Pirata',     rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'ataque', set: 'garfios',
+    art: 'skeleton', abilities: [{ key: 'revive', value: 1 }], desc: 'Se murió hace cien años, pero nadie se lo ha dicho.' },
   // ---- Expansión "Garfios y Galernas" ----
   // Arrastrar (misma mecánica, distinto impacto)
   { id: 'c_garfista',  name: 'Garfista del Muelle',   rarity: 'comun', cost: 2, atk: 2, hp: 2, bff: true, role: 'equilibrado', set: 'garfios',

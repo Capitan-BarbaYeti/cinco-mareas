@@ -7,6 +7,7 @@ import { PIRATE_CATS, pirateItem, pirateItemKey, normalizeLook, DEFAULT_LOOK } f
 const isPx = k => typeof k === 'string' && k.startsWith('px:') && !!pirateItem(...k.slice(3).split(':'));
 const ALL_PX = PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null).map(i => pirateItemKey(c.id, i.id)));
 import { currentSeason } from './services/seasons.js';
+import * as shop from './services/shop.js';
 import { CARDS } from '../shared/cards.js';
 import { unlockPortraits, portraitText } from './services/trade.js';
 import { hashPassword, USERNAME_RE } from './auth.js';
@@ -339,6 +340,22 @@ export function createAdminApi(db, lobby, wrap) {
     });
     lobby.io.emit('notice', { text: `🎁 ¡Regalo para toda la tripulación: +${amount} doblones!${note ? ' ' + note : ''}` });
     return { ok: true, players: n };
+  }));
+  // Regalar cofres: a un jugador o a toda la tripulación. Se abren cuando quieran.
+  r.post('/users/:id/chests', wrap(async req => {
+    const id = userId(req);
+    const { chest, n } = await shop.giftChests(db, [id], String(req.body?.chestId || ''), req.body?.count, String(req.body?.note || '').slice(0, 100), req.user.username);
+    lobby.send(id, 'notice', { text: `🎁 ¡Te han regalado ${n > 1 ? n + ' × ' : 'un '}${chest.name}!${req.body?.note ? ' «' + String(req.body.note).slice(0, 100) + '»' : ''} Ábrelo en Inicio cuando quieras.` });
+    lobby.send(id, 'gift:update', {});
+    return { ok: true, n };
+  }));
+  r.post('/bulk/chests', wrap(async req => {
+    const ids = (await db.many('SELECT id FROM users WHERE suspended_until IS NULL OR suspended_until < now()')).map(x => x.id);
+    const note = String(req.body?.note || '').slice(0, 100);
+    const { chest, n } = await shop.giftChests(db, ids, String(req.body?.chestId || ''), req.body?.count, note, req.user.username);
+    lobby.io.emit('notice', { text: `🎁 ¡Regalo para toda la tripulación: ${n > 1 ? n + ' × ' : ''}${chest.name}!${note ? ' ' + note : ''} Ábrelo en Inicio.` });
+    lobby.io.emit('gift:update', {});
+    return { ok: true, players: ids.length, n };
   }));
   r.get('/ledger', wrap(async req => {
     const rows = await db.many(`SELECT l.id, l.amount, l.reason, l.detail, l.created_at, u.username FROM ledger l JOIN users u ON u.id = l.user_id
