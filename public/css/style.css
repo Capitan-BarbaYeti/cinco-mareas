@@ -911,3 +911,16 @@ code.big { font-size: 1.3rem; background: rgba(0,0,0,.4); padding: .2rem .5rem; 
 .home-portrait.r-legendaria { box-shadow: 0 0 0 3px #ffcc33, 0 0 22px rgba(255,204,51,.45), 0 10px 22px rgba(0,0,0,.6); }
 .home-portrait-tag { position: absolute; left: 0; right: 0; bottom: 0; padding: .3rem .5rem; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: #f2e6c4; font-family: var(--title); text-align: center; }
 .portrait-next { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .3rem; }
+
+/* Letra un poco más grande en todo el juego */
+html { font-size: 17.5px; }
+body { font-size: 1rem; }
+@media (max-width: 760px) { html { font-size: 16.5px; } body { font-size: 1rem; } }
+
+/* Logo del juego siempre visible arriba */
+.brand { display: inline-flex; align-items: center; gap: .3rem; }
+.brand-logo { height: 52px; width: auto; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); transition: transform .2s; }
+.brand:hover .brand-logo { transform: scale(1.05); }
+.brand > span { display: none !important; }
+@media (max-width: 760px) { .brand-logo { height: 40px; } }
+@media (max-width: 760px) { .mainnav .navlink { font-size: 10px; } .mainnav .navlink .navicon .px-art { width: 22px; height: 22px; } }
