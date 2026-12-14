@@ -100,6 +100,20 @@ export const GAME_CONFIG = {
   },
 
   // Invitaciones: quien trae a un amigo cobra cuando este juega 1 partida competitiva o 3 contra bots.
+  // Pase de temporada: se sube jugando (partidas de 2 rondas o más) y completando misiones.
+  // Vuelve a empezar cada temporada. (Preparado para una segunda fila de premios en el futuro.)
+  pass: {
+    levels: 30, xpPerLevel: 100,
+    xp: { win: 40, play: 20, mission: 30 },
+    rewards: [
+      { coins: 50 }, { chest: 'chest_normal' }, { coins: 75 }, { item: 'px:sombrero:panuelo_marea' }, { chest: 'chest_fantasma' },
+      { coins: 100 }, { chest: 'chest_oro' }, { coins: 100 }, { chest: 'chest_normal' }, { cosmetic: 'back_marea' },
+      { coins: 125 }, { chest: 'chest_naufrago' }, { coins: 125 }, { item: 'px:colorBarba:espuma' }, { chest: 'chest_fantasma' },
+      { coins: 150 }, { chest: 'chest_oro' }, { coins: 150 }, { chest: 'chest_naufrago' }, { item: 'px:ropa:casaca_mareas' },
+      { coins: 175 }, { chest: 'chest_capitan' }, { coins: 175 }, { chest: 'chest_oro', n: 2 }, { item: 'px:sombrero:tricornio_marea' },
+      { coins: 200 }, { chest: 'chest_capitan' }, { coins: 250 }, { chest: 'chest_naufrago', n: 2 }, { chest: 'chest_barbayeti' },
+    ],
+  },
   // Misiones diarias (3 al día, se renuevan a medianoche de España) y premio por entrar cada día.
   missions: {
     perDay: 3,

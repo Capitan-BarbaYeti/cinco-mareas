@@ -5,6 +5,8 @@ import { GAME_CONFIG } from '../shared/config.js';
 process.env.AUTH_RATE_LIMIT = '1000';
 export const TEST_DB = process.env.TEST_DATABASE_URL || 'postgres://mareas:mareas@localhost:5432/mareas_test';
 
+process.env.CM_TIDE_MODE ??= 'none'; // las pruebas no dependen de la marea de la semana
+
 export function testConfig(over = {}) {
   return {
     ...GAME_CONFIG,

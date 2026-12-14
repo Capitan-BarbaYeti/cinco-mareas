@@ -12,7 +12,7 @@ export function shopCatalog(owned = []) {
     chests: eco.chests.map(c => ({ id: c.id, name: c.name, price: c.price, size: c.size, odds: c.odds, guarantee: c.guarantee || null, pool: c.pool || null, refundChance: c.refundChance || 0 })),
     maxChestsAtOnce: eco.maxChestsAtOnce || 10,
     cards: eco.shopCards.map(id => CARD_BY_ID[id]).filter(Boolean).map(c => ({ id: c.id, price: eco.cardPrice[c.rarity] })),
-    cosmetics: COSMETICS.filter(c => !c.free).map(c => ({ id: c.id, price: c.price, owned: ownedSet.has(c.id) })),
+    cosmetics: COSMETICS.filter(c => !c.free && !c.pass).map(c => ({ id: c.id, price: c.price, owned: ownedSet.has(c.id) })),
   };
 }
 
@@ -94,7 +94,7 @@ export async function buy(db, userId, kind, itemId, count = 1) {
     if (kind === 'pirate') {
       const [cat, id] = String(itemId || '').split(':');
       const it = pirateItem(cat, id);
-      if (!it || !(it.price > 0) || it.unlockRank != null) throw new HttpError(400, 'Esa pieza no se vende.');
+      if (!it || !(it.price > 0) || it.unlockRank != null || it.pass) throw new HttpError(400, 'Esa pieza no se vende.');
       const key = pirateItemKey(cat, id);
       if (await t.one('SELECT 1 FROM owned_items WHERE user_id = $1 AND item_id = $2', [userId, key])) throw new HttpError(400, 'Ya lo tienes.');
       const coins = await spend(t, userId, it.price, 'compra_pirata', { itemId: key });
@@ -103,7 +103,7 @@ export async function buy(db, userId, kind, itemId, count = 1) {
     }
     if (kind === 'cosmetic') {
       const list = COSMETICS;
-      const item = list.find(x => x.id === itemId && !x.free);
+      const item = list.find(x => x.id === itemId && !x.free && !x.pass);
       if (!item) throw new HttpError(400, 'Objeto inexistente.');
       const have = await t.one('SELECT 1 FROM owned_items WHERE user_id = $1 AND item_id = $2', [userId, item.id]);
       if (have) throw new HttpError(400, 'Ya lo tienes.');

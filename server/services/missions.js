@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { CREW_BY_ID } from '../../shared/bots.js';
 import { HttpError } from '../errors.js';
+import * as pass from './pass.js';
 
 const MC = () => GAME_CONFIG.missions;
 const TODAY = `(now() AT TIME ZONE 'Europe/Madrid')::date`;
@@ -25,6 +26,7 @@ export async function today(db, userId) {
 export async function track(db, lobby, userId, ev) {
   if (!userId || typeof userId !== 'number') return;
   if ((ev.rounds || 0) < MC().minRounds) return;
+  await pass.addXp(db, lobby, userId, ev.won ? GAME_CONFIG.pass.xp.win : GAME_CONFIG.pass.xp.play);
   const list = await today(db, userId);
   const add = {
     play: 1, win: ev.won ? 1 : 0, win_online: ev.won && ev.mode === 'public' ? 1 : 0,
@@ -48,7 +50,7 @@ export async function track(db, lobby, userId, ev) {
   lobby?.send(userId, 'missions:update', {});
 }
 
-export async function claim(db, userId, idx) {
+export async function claim(db, userId, idx, lobby) {
   await today(db, userId);
   return db.tx(async t => {
     const row = await t.one(`SELECT missions FROM daily_missions WHERE user_id = $1 AND day = ${TODAY} FOR UPDATE`, [userId]);
@@ -61,7 +63,7 @@ export async function claim(db, userId, idx) {
     const u = await t.one('UPDATE users SET coins = coins + $1 WHERE id = $2 RETURNING coins', [m.reward, userId]);
     await t.query(`INSERT INTO ledger (user_id, amount, reason, detail) VALUES ($1, $2, 'mision', $3)`, [userId, m.reward, JSON.stringify({ mission: m.id })]);
     return { coins: u.coins, reward: m.reward };
-  });
+  }).then(async r => { await pass.addXp(db, lobby, userId, GAME_CONFIG.pass.xp.mission); return r; });
 }
 
 // Premio por entrar: racha de días seguidos.

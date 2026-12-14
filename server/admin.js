@@ -5,14 +5,15 @@ import { HttpError } from './errors.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID } from '../shared/cards.js';
 import { PIRATE_CATS, pirateItem, pirateItemKey, normalizeLook, DEFAULT_LOOK } from '../shared/pirate.js';
 const isPx = k => typeof k === 'string' && k.startsWith('px:') && !!pirateItem(...k.slice(3).split(':'));
-const ALL_PX = PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null).map(i => pirateItemKey(c.id, i.id)));
+const ALL_PX = PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null || i.pass).map(i => pirateItemKey(c.id, i.id)));
 import { currentSeason } from './services/seasons.js';
 import * as shop from './services/shop.js';
 import { CARDS } from '../shared/cards.js';
 import { unlockPortraits, portraitText } from './services/trade.js';
 import { hashPassword, USERNAME_RE } from './auth.js';
 import { randomBytes } from 'node:crypto';
-import { setSetting, announcement, maintenance } from './settings.js';
+import { setSetting, announcement, maintenance, currentTide, getSetting } from './settings.js';
+import { TIDES } from '../shared/tides.js';
 import { devLogEntries, clearDevLog, startedAt } from './devlog.js';
 import { GAME_CONFIG } from '../shared/config.js';
 import { rankDelta } from '../shared/ranks.js';
@@ -61,7 +62,7 @@ export function createAdminApi(db, lobby, wrap) {
       node: process.version, commit: (process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local', dbMs, dbMB: Math.round(Number(extra.bytes) / 1048576 * 10) / 10,
       rooms: lobby.rooms.size, errors: devLogEntries().filter(e => e.level === 'error').length };
     return { ok: true, counts: { ...c, ...extra, bytes: undefined, online: lobby.onlineCount(), liveMatches: lobby.matches.size, queue: lobby.queue.length },
-      system, announcement: announcement(), maintenance: maintenance(),
+      system, announcement: announcement(), maintenance: maintenance(), tide: currentTide(), tideMode: getSetting('tide_mode', 'random'), tides: TIDES.map(t => ({ id: t.id, name: t.name, icon: t.icon })),
       season: { id: season.id, name: season.name, startsAt: season.starts_at, endsAt: season.ends_at }, events };
   }));
 
@@ -356,6 +357,15 @@ export function createAdminApi(db, lobby, wrap) {
     lobby.io.emit('notice', { text: `🎁 ¡Regalo para toda la tripulación: ${n > 1 ? n + ' × ' : ''}${chest.name}!${note ? ' ' + note : ''} Ábrelo en Inicio.` });
     lobby.io.emit('gift:update', {});
     return { ok: true, players: ids.length, n };
+  }));
+  // Marea de la semana: aleatoria (por defecto), desactivada o una fija.
+  r.post('/tide', wrap(async req => {
+    const mode = String(req.body?.mode || 'random');
+    if (!['random', 'none', ...TIDES.map(t => t.id)].includes(mode)) throw new HttpError(400, 'Marea no válida.');
+    await setSetting(db, 'tide_mode', mode === 'random' ? null : mode);
+    const t = currentTide();
+    lobby.io.emit('notice', { text: t ? `${t.icon} Nueva marea: ${t.name}. ${t.desc}` : '🌊 Esta semana no hay marea especial.' });
+    return { ok: true, tide: t };
   }));
   r.get('/ledger', wrap(async req => {
     const rows = await db.many(`SELECT l.id, l.amount, l.reason, l.detail, l.created_at, u.username FROM ledger l JOIN users u ON u.id = l.user_id

@@ -48,7 +48,8 @@ export const PIRATE_CATS = [
     { id: 'negro', name: 'Negro', color: '#1c140e', price: 0 }, { id: 'castano', name: 'Castaño', color: '#4a2c18', price: 0 },
     { id: 'pelirrojo', name: 'Pelirrojo', color: '#a04a1a', price: 80 }, { id: 'rubio', name: 'Rubio', color: '#c8a050', price: 80 },
     { id: 'gris', name: 'Canoso', color: '#7a7468', price: 120 }, { id: 'blanco', name: 'Blanco', color: '#e8e4d8', price: 150 },
-    { id: 'alga', name: 'Verde alga', color: '#3a6a4a', price: 300 }, { id: 'azul', name: 'Barbazul', color: '#2a3a8a', price: 400 },
+    { id: 'alga', name: 'Verde alga', color: '#3a6a4a', price: 300 },
+    { id: 'espuma', name: 'Espuma de mar', color: '#7ad8d0', price: 0, pass: 14 }, { id: 'azul', name: 'Barbazul', color: '#2a3a8a', price: 400 },
   ] },
   { id: 'sombrero', label: 'Sombrero', items: [
     { id: 'ninguno', name: 'Sin sombrero', price: 0 }, { id: 'bandana', name: 'Pañuelo rojo', price: 0, hat: 'bandana', hatC: '#7a1a12' },
@@ -59,6 +60,8 @@ export const PIRATE_CATS = [
     { id: 'tricornio', name: 'Tricornio', price: 300, hat: 'tricorn', hatC: '#1d1614', emblem: false },
     { id: 'tricornio_calavera', name: 'Tricornio de calavera', price: 450, hat: 'tricorn', hatC: '#1d1614' },
     { id: 'bicornio', name: 'Bicornio de almirante', price: 600, hat: 'bicorne', hatC: '#141822' },
+    { id: 'panuelo_marea', name: 'Pañuelo de la Marea', price: 0, pass: 4, hat: 'bandana', hatC: '#1e8a9a' },
+    { id: 'tricornio_marea', name: 'Tricornio de la Marea', price: 0, pass: 25, hat: 'tricorn', hatC: '#16505e' },
   ] },
   { id: 'ropa', label: 'Ropa', items: [
     { id: 'grumete', name: 'Camisa de grumete', price: 0, coat: '#6a5038', shirt: '#d8c9a2' },
@@ -68,6 +71,7 @@ export const PIRATE_CATS = [
     { id: 'casaca_roja', name: 'Casaca roja', price: 300, coat: '#7a1a14', shirt: '#e0d0a8', strap: true },
     { id: 'levita', name: 'Levita negra', price: 450, coat: '#1a1a20', shirt: '#c8b8a0', chain: true },
     { id: 'almirante', name: 'Casaca de almirante', price: 600, coat: '#1c2a48', shirt: '#e0d0a8', epaulettes: true, chain: true },
+    { id: 'casaca_mareas', name: 'Casaca de las Cinco Mareas', price: 0, pass: 20, coat: '#1a4a5a', shirt: '#e8dcc0', epaulettes: true, chain: true, gold: true },
     { id: 'rey', name: 'Casaca del Rey Pirata', price: 1200, coat: '#5a1a4a', shirt: '#e8d8a8', epaulettes: true, chain: true, gold: true },
   ] },
   { id: 'ojo', label: 'Parche y ojo', items: [
@@ -108,7 +112,7 @@ export function normalizeLook(look) {
 export function canUse(cat, id, owned) {
   const it = pirateItem(cat, id);
   if (!it) return false;
-  if (it.unlockRank != null) return owned.has(pirateItemKey(cat, id));
+  if (it.unlockRank != null || it.pass) return owned.has(pirateItemKey(cat, id));
   return it.price === 0 || owned.has(pirateItemKey(cat, id));
 }
 

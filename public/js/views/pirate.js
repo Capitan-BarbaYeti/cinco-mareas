@@ -38,13 +38,14 @@ export async function renderPirate(root) {
       let foot;
       if (usable) foot = h('span.small', it.price ? '✔ Tuyo' : 'Gratis');
       else if (it.unlockRank != null) foot = h('span.small.locked-note', `🔒 Llega a ${RANKS[it.unlockRank].name}`);
+      else if (it.pass) foot = h('span.small.locked-note', `⭐ Pase, nivel ${it.pass}`);
       else foot = h('button.btn.small.gold', { onclick: ev => { ev.stopPropagation(); buy(ev.target, c, it); } }, `${it.price} ●`);
       return h('button.pirate-opt' + (on ? '.on' : '') + (usable ? '' : '.locked') + (it.id === 'fantasma' ? '.ghost' : ''), {
         title: it.desc || it.name,
         onclick: () => {
           if (c.multi) look[c.id] = on ? look[c.id].filter(x => x !== it.id) : [...look[c.id], it.id];
           else look[c.id] = it.id;
-          if (!usable) toast(it.unlockRank != null ? `Esta piel se gana al llegar a ${RANKS[it.unlockRank].name}. Te la enseño, pero aún no puedes guardarla.` : `Te lo enseño puesto. Para guardarlo, cómpralo por ${it.price} doblones.`);
+          if (!usable) toast(it.pass ? `Pieza exclusiva del pase de temporada (nivel ${it.pass}). Te la enseño, pero aún no puedes guardarla.` : it.unlockRank != null ? `Esta piel se gana al llegar a ${RANKS[it.unlockRank].name}. Te la enseño, pero aún no puedes guardarla.` : `Te lo enseño puesto. Para guardarlo, cómpralo por ${it.price} doblones.`);
           drawPreview(); drawGrid();
         },
       }, thumb, h('b.small', it.name), foot);

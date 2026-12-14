@@ -7,7 +7,8 @@ import { randomInt } from 'node:crypto';
 import { GAME_CONFIG } from '../../shared/config.js';
 import { Match } from './match.js';
 import { userFromToken, suspensionMessage, isAdmin } from '../auth.js';
-import { maintenance } from '../settings.js';
+import { maintenance, currentTide } from '../settings.js';
+import { tideConfig } from '../../shared/tides.js';
 import { chatMuteMessage } from '../services/chat.js';
 import { startBotRecord, recordBotMatch, checkReferral } from '../services/progress.js';
 import { CREW_BY_ID, botPlan } from '../../shared/bots.js';
@@ -378,7 +379,7 @@ export class Lobby {
     let match;
     const later = (ms, fn) => { const t = setTimeout(() => { if (match.phase !== 'over') fn(); }, ms); t.unref?.(); };
     match = new Match({
-      mode: 'bot', cfg: this.cfg, meta: { crewId },
+      mode: 'bot', cfg: tideConfig(this.cfg, currentTide()), meta: { crewId },
       players: [
         { userId, username: u.username, avatar: u.avatar, heroId: u.heroId, look: u.look, cardBack: u.cardBack, deck },
         { userId: BOT, username: crew.captain, avatar: 'skull', heroId: crew.heroId, look: crew.look, cardBack: 'back_abyss', deck: crew.deck, hp: crew.hp },
@@ -436,7 +437,7 @@ export class Lobby {
     }
     const season = await currentSeason(this.db);
     const match = new Match({
-      mode, cfg: this.cfg, meta: opts.meta || null,
+      mode, cfg: tideConfig(this.cfg, currentTide()), meta: opts.meta || null,
       players: userIds.map((u, i) => ({ userId: u, username: decks[i].username, avatar: decks[i].avatar,
         heroId: decks[i].heroId, look: decks[i].look, cardBack: decks[i].cardBack, deck: decks[i].cards })),
       hooks: {

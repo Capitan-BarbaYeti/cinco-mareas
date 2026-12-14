@@ -2,6 +2,7 @@
 // El navegador NO decide nada: valida para avisar, pero el resultado lo calcula el servidor.
 import { store, h, clear, on, request, toast, cardEl, cardDetail, confirmBox, pirateArt, avatarEl, prefs, refreshMe } from '../core.js';
 import { SFX, cardVoice } from '../sfx.js';
+import { tideCard } from '/shared/tides.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID, abilityText } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
 import { offlineRequest, startBotMatch, currentCrewId, leaveOffline, devBotPeek, currentDev } from '../offline.js';
@@ -73,7 +74,7 @@ export function renderMatch(root) {
     const c = view.me.hand.find(x => x.uid === uid);
     if (!c) return null;
     const k = CARD_BY_ID[c.cardId];
-    return { cardId: k.id, atk: k.atk, hp: k.hp, maxHp: k.hp, bff: k.bff, cost: k.cost };
+    return tideCard({ cardId: k.id, atk: k.atk, hp: k.hp, maxHp: k.hp, bff: k.bff, cost: k.cost, abilities: k.abilities }, view.tide);
   };
   const composed = () => {
     const r = applyPlacements(view.me.board, pending, handCard);
@@ -231,7 +232,7 @@ export function renderMatch(root) {
     const clock = h('span.clock', { id: 'clock' });
     const v = prep ? applyPlacements(view.me.board, pending, handCard) : { ok: true };
     const confirmBtn = h('button.btn.gold.big', { disabled: !prep || !v.ok, onclick: confirmFormation, title: v.ok ? '' : v.reason }, prep ? (pending.length ? `Confirmar (${pending.length})` : 'Confirmar sin colocar') : view.me.confirmed ? 'Esperando…' : 'Confirmar');
-    const actions = h('div.actions', h('div.row', h('span.round', `Ronda ${view.round}`), clock), pips,
+    const actions = h('div.actions', h('div.row', h('span.round', `Ronda ${view.round}`), view.tide ? h('span.tide-pill', { title: view.tide.desc, onclick: () => toast(`${view.tide.icon} ${view.tide.name}: ${view.tide.desc}`, 'info', 7000) }, view.tide.icon) : null, clock), pips,
       !v.ok ? h('div.warn.small', v.reason) : null,
       h('div.row.btnrow', logToggle, prep && pending.length ? h('button.btn.small', { onclick: () => { pending = []; selected = null; render(); } }, 'Deshacer') : null, confirmBtn,
         h('button.btn.small.danger', { onclick: surrender, disabled: view.phase === 'over', 'aria-label': 'Rendirse' }, h('span.tfull', 'Rendirse'), h('span.tshort', '🏳'))),
@@ -524,6 +525,12 @@ export function renderMatch(root) {
           if (!skip) { renderBoard(); flash(e.target, 'damaged', e.dmg ? `−${e.dmg}` : (e.t === 'pull' ? '🪝' : '💨')); SFX.move(e.t); if (e.t === 'pull') banner('¡Arrastrado!', 800); else banner('¡Empujón!', 800); }
           await wait(800); break;
         }
+        case 'wipe':
+          addLog('🌊 La Marea Maldita se lleva a todos los personajes del tablero.', 'death');
+          if (!skip) { banner('🌊 ¡La marea se los lleva!', 1200); SFX.move('push'); }
+          await wait(700);
+          disp.lanes = disp.lanes.map(side => side.map(() => []));
+          if (!skip) renderBoard(); await wait(400); break;
         case 'shift':
           addLog(`${cap(label(e.uid, e.side))} avanza a primera línea.`);
           if (!skip) renderBoard(); await wait(250); break;
@@ -613,6 +620,7 @@ export function renderMatch(root) {
     }
     store.matchId = r.state.matchId;
     addLog(`Partida contra ${r.state.opp.username}.`);
+    if (r.state.tide) { addLog(`${r.state.tide.icon} Marea de la semana: ${r.state.tide.name}. ${r.state.tide.desc}`, 'reveal'); if (r.state.round <= 1) setTimeout(() => banner(`${r.state.tide.icon} ${r.state.tide.name}`, 2200), 300); }
     applyState(r.state);
   })();
   clockT = setInterval(tickClock, 500);

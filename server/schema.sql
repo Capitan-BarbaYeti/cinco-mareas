@@ -321,3 +321,13 @@ CREATE TABLE IF NOT EXISTS gift_chests (
   opened_at  TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS gift_chests_user ON gift_chests (user_id) WHERE opened_at IS NULL;
+
+-- Pase de temporada (por temporada). premium: reservado para una futura fila de pago.
+CREATE TABLE IF NOT EXISTS season_pass (
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  season_id INTEGER NOT NULL REFERENCES seasons(id) ON DELETE CASCADE,
+  xp        INTEGER NOT NULL DEFAULT 0,
+  claimed   INTEGER[] NOT NULL DEFAULT '{}',
+  premium   BOOLEAN NOT NULL DEFAULT false,
+  PRIMARY KEY (user_id, season_id)
+);

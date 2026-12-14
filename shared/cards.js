@@ -270,5 +270,6 @@ export const COSMETICS = [
   { id: 'back_classic', name: 'Dorso Clásico', price: 0, free: true, style: 'classic' },
   { id: 'back_gold', name: 'Dorso Doblón de Oro', price: 250, style: 'gold' },
   { id: 'back_abyss', name: 'Dorso del Abismo', price: 250, style: 'abyss' },
+  { id: 'back_marea', name: 'Dorso de las Cinco Mareas', price: 0, pass: 10, style: 'marea' },
 ];
 export const COSMETIC_BY_ID = Object.fromEntries(COSMETICS.map(c => [c.id, c]));

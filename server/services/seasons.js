@@ -5,7 +5,9 @@ import { rankDelta, rankInfo, RANKS } from '../../shared/ranks.js';
 
 // Temporada activa. Si no hay ninguna, crea la siguiente automáticamente
 // (las temporadas nunca borran colección, monedas ni cuentas).
+let settling = null; // reparto de premios en curso (para que nadie lea saldos a medias)
 export async function currentSeason(db) {
+  if (settling) await settling.catch(() => {});
   let s = await db.one('SELECT * FROM seasons WHERE starts_at <= now() AND ends_at > now() ORDER BY id DESC LIMIT 1');
   if (s) return s;
   const created = await db.tx(async t => {
@@ -16,7 +18,9 @@ export async function currentSeason(db) {
     return t.one(`INSERT INTO seasons (name, starts_at, ends_at) VALUES ($1, now(), now() + ($2 || ' days')::interval) RETURNING *`,
       [`Temporada ${n.n + 1}`, String(GAME_CONFIG.seasonLengthDays)]);
   });
-  await settleEndedSeasons(db).catch(e => console.error('[temporada] error al repartir premios', e));
+  const run = settleEndedSeasons(db).catch(e => console.error('[temporada] error al repartir premios', e));
+  settling = run;
+  try { await run; } finally { if (settling === run) settling = null; }
   return created;
 }
 

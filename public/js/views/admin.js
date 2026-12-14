@@ -77,6 +77,15 @@ export async function renderAdmin(root) {
     const evMult = num(2, '5rem', { min: 0.1, max: 10, step: 0.1 }), evDays = num(3, '5rem', { min: 1, max: 365 });
     const again = () => show('resumen');
     clear(box).append(
+      h('section.panel',
+        h('h2', '🌊 Marea de la semana'),
+        h('p.small', o.tide ? `Ahora: ${o.tide.icon} ${o.tide.name} — ${o.tide.desc}` : 'Ahora: sin marea especial.'),
+        h('p.small.muted', 'Por defecto cambia sola cada lunes al azar (sin repetir la anterior). Puedes fijar una o desactivarlas.'),
+        (() => {
+          const sel = h('select', h('option', { value: 'random', selected: o.tideMode === 'random' }, '🎲 Aleatoria cada semana'), h('option', { value: 'none', selected: o.tideMode === 'none' }, '— Sin marea'),
+            ...o.tides.map(t => h('option', { value: t.id, selected: o.tideMode === t.id }, `${t.icon} Fijar: ${t.name}`)));
+          return h('div.row.wrap', sel, h('button.btn.small.gold', { onclick: e => busy(e.target, async () => { const r = await api('/admin/tide', { method: 'POST', body: { mode: sel.value } }); toast(r.tide ? `Marea: ${r.tide.name}` : 'Sin marea.'); again(); }) }, 'Aplicar'));
+        })()),
       h('section.panel.rank-repair',
         h('h2', '🛠 Reparar puntos de rango'),
         h('p.small.muted', 'Por un fallo, las partidas públicas no estaban dando puntos de rango. Esto recalcula la temporada actual a partir de todas las partidas públicas jugadas. Primero te enseña los cambios; no se aplica nada hasta que confirmes.'),
@@ -188,7 +197,7 @@ export async function renderAdmin(root) {
       const coinsIn = num(100, '7rem');
       const cardSel = h('select', CARDS.map(c => h('option', { value: c.id }, `${c.name} (${RARITY_LABEL[c.rarity]})`)));
       const cardN = num(1, '4.5rem', { min: 1, max: 99 });
-      const items = [...PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null).map(i => ({ id: `px:${c.id}:${i.id}`, name: `Pirata · ${c.label}: ${i.name}` }))), ...COSMETICS.filter(x => !x.free).map(x => ({ id: x.id, name: 'Cosmético: ' + x.name }))];
+      const items = [...PIRATE_CATS.flatMap(c => c.items.filter(i => i.price > 0 || i.unlockRank != null || i.pass).map(i => ({ id: `px:${c.id}:${i.id}`, name: `Pirata · ${c.label}: ${i.name}` }))), ...COSMETICS.filter(x => !x.free).map(x => ({ id: x.id, name: 'Cosmético: ' + x.name }))];
       const susDays = num(1, '5rem', { min: 0.04, step: 0.5 });
       const susReason = h('input', { placeholder: 'Motivo (lo verá el jugador)', maxlength: 200 });
       const newName = h('input', { value: u.username, maxlength: 16, style: { width: '10rem' } });

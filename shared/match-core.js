@@ -10,6 +10,7 @@
 import { GAME_CONFIG, energyForRound } from './config.js';
 import { CARD_BY_ID } from './cards.js';
 import { applyPlacements } from './formation.js';
+import { tideCard } from './tides.js';
 import { resolveCombat, checkOutcome } from './combat.js';
 
 let randomInt = (a, b) => a + Math.floor(Math.random() * (b - a));
@@ -49,6 +50,7 @@ export class Match {
       idx: i,
       userId: p.userId, username: p.username, avatar: p.avatar, heroId: p.heroId, look: p.look || null, cardBack: p.cardBack,
       hp: p.hp ?? cfg.heroStartHp, maxHp: p.hp ?? cfg.heroStartHp,
+      deckList: p.deck,
       pile: shuffle(p.deck).map(cardId => ({ uid: `${i}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId })),
       hand: [],
       board: Array.from({ length: cfg.lanes }, () => []),
@@ -71,7 +73,10 @@ export class Match {
   clearTimers() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); }
 
   draw(p, n) {
-    for (let i = 0; i < n && p.pile.length; i++) {
+    for (let i = 0; i < n; i++) {
+      // Marea Maldita: el mazo nunca se acaba (se vuelve a barajar entero).
+      if (!p.pile.length && this.cfg.tide?.mods?.refill) p.pile = shuffle(p.deckList).map(cardId => ({ uid: `${p.idx}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId }));
+      if (!p.pile.length) break;
       const c = p.pile.shift();
       if (p.hand.length < this.cfg.hand.maxSize) p.hand.push(c);
     }
@@ -88,6 +93,7 @@ export class Match {
     this.phase = 'prep';
     for (const p of this.players) {
       if (this.round > 1) this.draw(p, this.cfg.hand.drawPerRound);
+      if (this.cfg.tide?.mods?.refill) this.draw(p, this.cfg.hand.maxSize - p.hand.length);
       p.confirmed = false;
       p.pending = null;
       p.energy = energyForRound(this.round, this.cfg);
@@ -125,8 +131,8 @@ export class Match {
       if (!h) return null;
       const card = CARD_BY_ID[h.cardId];
       // Las estadísticas salen SIEMPRE del catálogo del servidor.
-      return { cardId: card.id, name: card.name, atk: card.atk, hp: card.hp, maxHp: card.hp, bff: card.bff,
-        cost: card.cost, abilities: card.abilities };
+      return tideCard({ cardId: card.id, name: card.name, atk: card.atk, hp: card.hp, maxHp: card.hp, bff: card.bff,
+        cost: card.cost, abilities: card.abilities }, this.cfg.tide);
     };
     const res = applyPlacements(p.board, placements, handLookup, this.cfg);
     if (!res.ok) return { ok: false, error: res.reason };
@@ -155,6 +161,11 @@ export class Match {
     const revealed = this.players.map(p => p.pending.lanes.map(l => l.map(u => ({ ...publicUnit(u), isNew: !!u.isNew }))));
     const { sides, events } = resolveCombat(this.players.map(p => ({ heroHp: p.hp, maxHp: p.maxHp, lanes: p.pending.lanes })), this.cfg, () => randomInt(0, 1_000_000_000) / 1_000_000_000);
     this.players.forEach((p, i) => { p.hp = sides[i].heroHp; p.board = sides[i].lanes; p.pending = null; });
+    // Marea Maldita: al final de la ronda se lleva a todos los personajes.
+    if (this.cfg.tide?.mods?.wipe && this.players.some(p => p.board.some(l => l.length))) {
+      events.push({ t: 'wipe' });
+      for (const p of this.players) p.board = Array.from({ length: this.cfg.lanes }, () => []);
+    }
     const outcome = checkOutcome(this.players.map(p => p.hp), round, this.cfg);
     const summary = {
       round,
@@ -273,7 +284,7 @@ export class Match {
     const i = this.indexOf(userId);
     const me = this.players[i], op = this.players[1 - i];
     return {
-      matchId: this.id, mode: this.mode, you: i, round: this.round, phase: this.phase,
+      matchId: this.id, mode: this.mode, you: i, round: this.round, phase: this.phase, tide: this.cfg.tide || null,
       deadline: this.deadline, serverNow: Date.now(),
       me: {
         username: me.username, avatar: me.avatar, heroId: me.heroId, look: me.look, hp: me.hp, maxHp: me.maxHp, energy: me.energy,
@@ -297,7 +308,7 @@ export class Match {
   // Lo que ve un espectador: solo lo público (nunca manos ni formaciones sin revelar).
   spectatorView() {
     return {
-      matchId: this.id, mode: this.mode, round: this.round, phase: this.phase, deadline: this.deadline, serverNow: Date.now(),
+      matchId: this.id, mode: this.mode, round: this.round, phase: this.phase, tide: this.cfg.tide || null, deadline: this.deadline, serverNow: Date.now(),
       sides: this.players.map(p => ({ username: p.username, avatar: p.avatar, look: p.look, hp: p.hp, maxHp: p.maxHp,
         board: p.board.map(l => l.map(publicUnit)), handCount: p.hand.length, confirmed: p.confirmed })),
       result: this.result,

@@ -68,18 +68,22 @@ export async function renderHome(root) {
   const updOnline = () => { onlineEl.textContent = store.online != null ? `${store.online} pirata(s) conectado(s) ahora mismo.` : ''; };
   updOnline(); offs.push(on('online', updOnline));
   const giftSlot = h('div.gift-slot');
-  const drawGifts = () => clear(giftSlot).append(giftPanel(store.me, () => refreshMe().then(drawGifts).then(drawDaily)));
+  const drawGifts = () => { const el = giftPanel(store.me, () => refreshMe().then(drawGifts).then(drawDaily)); clear(giftSlot); if (el) giftSlot.append(el); };
   drawGifts();
   offs.push(on('gift:update', () => refreshMe().then(drawGifts).catch(() => {})));
   const dailySlot = h('div.daily-slot');
-  const drawDaily = () => clear(dailySlot).append(dailyPanel(store.me, () => refreshMe().then(drawDaily)));
+  const drawDaily = () => { const el = dailyPanel(store.me, () => refreshMe().then(drawDaily)); clear(dailySlot); if (el) dailySlot.append(el); };
   drawDaily();
-  offs.push(on('missions:update', () => refreshMe().then(drawDaily).catch(() => {})));
+  offs.push(on('missions:update', () => refreshMe().then(drawDaily).catch(() => {})), on('pass:update', () => refreshMe().then(drawDaily).catch(() => {})));
   const tourSlot = h('div.tour-slot');
   officialTournamentsPanel().then(el => { if (el) tourSlot.append(el); });
   offs.push(on('tournament:update', () => officialTournamentsPanel().then(el => { clear(tourSlot); if (el) tourSlot.append(el); })));
+  const tide = me.tide;
   clear(root).append(h('div.home',
     giftSlot,
+    tide ? h('section.panel.tide-panel', h('div.tide-icon', tide.icon), h('div',
+      h('div.small.muted', 'Marea de la semana'), h('h2', tide.name), h('p', tide.desc),
+      tide.endsAt ? h('p.small.muted', `Cambia en ${timeLeft(tide.endsAt)}. Se aplica a las partidas online, contra bots y de torneo.`) : h('p.small.muted', 'Se aplica a las partidas online, contra bots y de torneo.'))) : null,
     tourSlot,
     h('section.panel.hero-panel',
       h('div.hero-left', String(p.avatar || '').startsWith('card:') && CARD_BY_ID[p.avatar.slice(5)]
@@ -145,6 +149,9 @@ function dailyPanel(me, reload) {
         const r = await api('/streak/claim', { method: 'POST' }); toast(`+${r.reward} doblones (día ${r.day} seguido)`); SFX.coins(); reload();
       }) }, `Recoger ${st.reward} ●`)), days,
       h('p.small.muted', 'Entra cada día seguido para que el premio suba. Si fallas un día, vuelve al día 1.')),
+    me.pass ? h('a.pass-mini', { href: '#/temporada' }, h('span', `⭐ Pase: nivel ${me.pass.level}/${me.pass.levels}`),
+      h('div.rank-bar', h('span', { style: { width: Math.round(100 * me.pass.xpInLevel / me.pass.xpPerLevel) + '%', background: 'var(--gold)' } })),
+      me.pass.claimable ? h('span.tag.gold', `${me.pass.claimable} por recoger`) : h('span.small.muted', 'Ver premios')) : null,
     h('h3', 'Misiones'),
     h('ul.missions', d.missions.map((m, i) => h('li' + (m.claimed ? '.claimed' : m.done ? '.done' : ''),
       h('div.m-text', h('span', m.text), h('span.small.muted', `${Math.min(m.progress, m.n)}/${m.n}`)),

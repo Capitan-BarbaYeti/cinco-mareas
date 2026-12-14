@@ -28,3 +28,12 @@ export function maintenance() {
   return m && m.on ? m : null;
 }
 export const settingsLoaded = () => loaded;
+
+// Marea de la semana: 'random' (por defecto, cambia sola cada lunes), 'none' o el id de una marea.
+import { TIDE_BY_ID, randomTideFor, weekIndex, weekEnd } from '../shared/tides.js';
+export function currentTide(now = Date.now()) {
+  const mode = process.env.CM_TIDE_MODE || getSetting('tide_mode', 'random');
+  if (mode === 'none') return null;
+  const t = mode === 'random' ? randomTideFor(weekIndex(now)) : TIDE_BY_ID[mode];
+  return t ? { ...t, endsAt: mode === 'random' ? new Date(weekEnd(now)).toISOString() : null, fixed: mode !== 'random' } : null;
+}
