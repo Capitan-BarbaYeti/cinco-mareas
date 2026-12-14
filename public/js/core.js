@@ -82,6 +82,7 @@ export function connectSocket() {
     }
     emitLocal('chat:message', m);
   });
+  socket.on('trade:update', d => emitLocal('trade:update', d));
   socket.on('announce', a => { store.announcement = a; emitLocal('announce', a); if (a?.text) toast(`📢 ${a.text}`); });
   socket.on('maintenance', m => { store.maintenance = m; emitLocal('maintenance', m); if (m?.on) toast(`🔧 ${m.message}`, 'error'); else toast('🔧 Mantenimiento terminado. ¡A jugar!'); });
   socket.on('friends:changed', () => emitLocal('friends', null));
@@ -229,6 +230,11 @@ export function heroArt(heroId) {
   return h('div.hero-art', { style: { '--hero': hero.color }, html: artImg(hero.art) });
 }
 export function avatarEl(key, size = 40) {
+  // Retrato de carta desbloqueado: 'card:<id>'
+  if (typeof key === 'string' && key.startsWith('card:')) {
+    const c = CARD_BY_ID[key.slice(5)];
+    return h('div.avatar.portrait.r-' + (c?.rarity || 'comun'), { style: { width: size + 'px', height: size + 'px' }, html: artImg(c?.art || 'skull', { bg: true }) });
+  }
   return h('div.avatar', { style: { width: size + 'px', height: size + 'px' }, html: artImg(key, { bg: false }) });
 }
 

@@ -2,7 +2,7 @@
 import { music, musicButton, setScene } from './music.js';
 import { renderMessages } from './views/messages.js';
 import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs, rankEmblem } from './core.js';
-import { HEROES, HERO_BY_ID, COSMETICS } from '/shared/cards.js';
+import { HEROES, HERO_BY_ID, COSMETICS, CARD_BY_ID } from '/shared/cards.js';
 import { artImg } from './art.js';
 import { RANKS } from '/shared/ranks.js';
 
@@ -97,6 +97,15 @@ function buildShell() {
   return { main, nav };
 }
 
+// Las 3 cartas más cerca de desbloquear su retrato.
+function portraitProgress() {
+  const need = store.me.portraitCopies || 10, got = new Set(store.me.portraits || []);
+  const col = store.me.collection || {};
+  const next = Object.entries(col).filter(([id, n]) => !got.has(id) && CARD_BY_ID[id]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (!next.length) return null;
+  return h('div.portrait-next', h('span.small.muted', 'Más cerca: '), next.map(([id, n]) => h('span.tag', `${CARD_BY_ID[id].name} ${n}/${need}`)));
+}
+
 async function openProfile() {
   const p = store.me.profile;
   const owned = new Set(p.owned);
@@ -112,6 +121,12 @@ async function openProfile() {
   const body = h('div.profile',
     h('h3', 'Nombre de pirata'), nameIn, p.google ? h('p.small.muted', `Entras con Google (${p.email}). Tu correo no lo ve nadie.`) : null,
     h('h3', 'Avatar'), pick(store.me.avatars.map(a => ({ value: a })), 'avatar', a => avatarEl(a.value, 44)),
+    h('h3', '🏅 Retratos de carta'),
+    h('p.small.muted', `Logro: reúne ${store.me.portraitCopies || 10} copias de la misma carta a la vez y podrás usar su dibujo como retrato. Se queda desbloqueado para siempre, aunque luego las cambies o desguaces.`),
+    (store.me.portraits || []).length
+      ? pick(store.me.portraits.map(id => ({ value: 'card:' + id, title: CARD_BY_ID[id]?.name })), 'avatar', a => avatarEl(a.value, 56))
+      : h('p.small', 'Todavía no tienes ninguno.'),
+    portraitProgress(),
     h('h3', 'Héroe'), pick(HEROES.map(x => ({ value: x.id, locked: !owned.has(x.id), title: owned.has(x.id) ? x.name : `${x.name} (en la tienda)` })), 'heroId',
       x => h('div.pick-hero', { html: artImg(HERO_BY_ID[x.value].art) })),
     h('h3', 'Dorso de carta'), pick(COSMETICS.map(x => ({ value: x.id, locked: !owned.has(x.id), title: x.name })), 'cardBack',

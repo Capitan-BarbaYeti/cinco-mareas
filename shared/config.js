@@ -65,6 +65,11 @@ export const GAME_CONFIG = {
     ],
     // Cartas sueltas que siempre se pueden comprar (las demás, solo en cofres).
     shopCards: ['c_tuerto', 'c_cangrejo', 'c_contramaestre', 'c_arponero'],
+    // Desguazar una copia repetida da estos doblones
+    scrapValue: { comun: 10, rara: 30, epica: 80, legendaria: 250 },
+    portraitCopies: 10,        // copias a la vez para desbloquear el retrato de una carta
+    maxOpenTrades: 5,          // ofertas de intercambio abiertas por jugador
+    tradeHours: 48,            // las ofertas caducan
   },
 
   // Batallas contra bots (se juegan en el servidor). Doblones por victoria; empate = mitad.

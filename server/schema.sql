@@ -226,3 +226,23 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_code TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS users_ref_code ON users (ref_code) WHERE ref_code IS NOT NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_paid_at TIMESTAMPTZ;
+
+-- Retratos de carta desbloqueados (logro: 10 copias de la misma carta a la vez)
+CREATE TABLE IF NOT EXISTS portraits (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  card_id     TEXT NOT NULL,
+  unlocked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, card_id)
+);
+-- Intercambios de cartas repetidas entre jugadores
+CREATE TABLE IF NOT EXISTS trades (
+  id          SERIAL PRIMARY KEY,
+  from_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  give        JSONB NOT NULL,
+  want        JSONB NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'open',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS trades_open ON trades (to_id, status);

@@ -1,3 +1,5 @@
+import { artImg } from '../art.js';
+import { CARD_BY_ID } from '/shared/cards.js';
 import { store, h, clear, on, refreshMe, request, toast, timeLeft, avatarEl, heroArt, respondInvite, api, rankEmblem } from '../core.js';
 import { HERO_BY_ID } from '/shared/cards.js';
 
@@ -65,7 +67,10 @@ export async function renderHome(root) {
   updOnline(); offs.push(on('online', updOnline));
   clear(root).append(h('div.home',
     h('section.panel.hero-panel',
-      h('div.hero-left', heroArt(p.heroId)),
+      h('div.hero-left', String(p.avatar || '').startsWith('card:') && CARD_BY_ID[p.avatar.slice(5)]
+        ? h('div.home-portrait.r-' + CARD_BY_ID[p.avatar.slice(5)].rarity, { html: artImg(CARD_BY_ID[p.avatar.slice(5)].art), title: `Retrato: ${CARD_BY_ID[p.avatar.slice(5)].name}` },
+            h('span.home-portrait-tag', '🏅 ' + CARD_BY_ID[p.avatar.slice(5)].name))
+        : heroArt(p.heroId)),
       h('div.hero-right',
         h('div.row', avatarEl(p.avatar, 48), h('div', h('h1.title.sm', p.username), h('div.muted', `Capitanea a ${hero.name}`))),
         h('div.resources', h('div.res', h('span.coin-ico', '●'), h('b', String(p.coins)), ' doblones'),

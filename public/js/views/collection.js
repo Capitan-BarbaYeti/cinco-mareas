@@ -1,4 +1,5 @@
-import { h, clear, api, toast, cardEl, cardDetail, confirmBox, busy, ROLE_LABEL } from '../core.js';
+import { h, clear, api, toast, cardEl, cardDetail, confirmBox, busy, ROLE_LABEL, on, refreshMe, store } from '../core.js';
+import { renderSpares } from './spares.js';
 import { CARDS, CARD_BY_ID, RARITIES, RARITY_LABEL } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
 import { validateDeck } from '/shared/deck.js';
@@ -15,7 +16,7 @@ const SORTS = {
 export async function renderCollection(root) {
   let collection = (await api('/collection')).collection;
   let decks = (await api('/decks')).decks;
-  let tab = 'cartas';
+  let tab = location.hash.includes('intercambios') ? 'repetidas' : 'cartas';
   let editing = null; // { id, name, cards }
   const f = { q: '', rarity: '', role: '', bff: '', owned: '', sort: 'coste' };
 
@@ -38,12 +39,16 @@ export async function renderCollection(root) {
   };
 
   const body = h('div');
+  let offSpares = null;
   const tabs = h('div.tabs', { role: 'tablist' });
   const draw = () => {
     clear(tabs).append(
       h('button.tab' + (tab === 'cartas' ? '.on' : ''), { role: 'tab', onclick: () => { tab = 'cartas'; editing = null; draw(); } }, 'Cartas'),
-      h('button.tab' + (tab === 'mazos' ? '.on' : ''), { role: 'tab', onclick: () => { tab = 'mazos'; draw(); } }, 'Mazos'));
+      h('button.tab' + (tab === 'mazos' ? '.on' : ''), { role: 'tab', onclick: () => { tab = 'mazos'; draw(); } }, 'Mazos'),
+      h('button.tab' + (tab === 'repetidas' ? '.on' : ''), { role: 'tab', onclick: () => { tab = 'repetidas'; draw(); } }, 'Repetidas e intercambios'));
     clear(body);
+    if (offSpares) { offSpares(); offSpares = null; }
+    if (tab === 'repetidas') { renderSpares(body).then(off => { offSpares = off; }); return; }
     if (tab === 'cartas') drawCards(); else if (editing) drawEditor(); else drawDecks();
   };
 
@@ -129,4 +134,5 @@ export async function renderCollection(root) {
 
   clear(root).append(h('div.collection', h('h1.title.sm', 'Colección'), tabs, body));
   draw();
+  return () => { if (offSpares) offSpares(); };
 }

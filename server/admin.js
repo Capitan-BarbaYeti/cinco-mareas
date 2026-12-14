@@ -5,6 +5,7 @@ import { HttpError } from './errors.js';
 import { CARD_BY_ID, HERO_BY_ID, COSMETIC_BY_ID } from '../shared/cards.js';
 import { currentSeason } from './services/seasons.js';
 import { CARDS } from '../shared/cards.js';
+import { unlockPortraits, portraitText } from './services/trade.js';
 import { hashPassword, USERNAME_RE } from './auth.js';
 import { randomBytes } from 'node:crypto';
 import { setSetting, announcement, maintenance } from './settings.js';
@@ -100,7 +101,7 @@ export function createAdminApi(db, lobby, wrap) {
     const cardId = req.body?.cardId, amount = Math.trunc(Number(req.body?.amount));
     if (!CARD_BY_ID[cardId]) throw new HttpError(400, 'Carta inexistente.');
     if (!amount || Math.abs(amount) > 99) throw new HttpError(400, 'Cantidad no válida.');
-    return db.tx(async t => {
+    const res = await db.tx(async t => {
       const cur = await t.one('SELECT qty FROM collection WHERE user_id = $1 AND card_id = $2 FOR UPDATE', [id, cardId]);
       const qty = Math.max(0, (cur?.qty || 0) + amount);
       await t.query(`INSERT INTO collection (user_id, card_id, qty) VALUES ($1, $2, $3)
@@ -108,6 +109,8 @@ export function createAdminApi(db, lobby, wrap) {
       await log(t, id, 0, { by: req.user.username, action: 'cartas', cardId, change: amount });
       return { ok: true, qty };
     });
+    for (const text of portraitText(await unlockPortraits(db, id))) lobby.send(id, 'notice', { text });
+    return res;
   }));
 
   r.post('/users/:id/items', wrap(async req => {
@@ -217,6 +220,7 @@ export function createAdminApi(db, lobby, wrap) {
       }
       await log(t, id, 0, { by: req.user.username, action: 'todas_las_cartas', qty });
     });
+    for (const text of portraitText(await unlockPortraits(db, id))) lobby.send(id, 'notice', { text });
     return { ok: true, cards: CARDS.length };
   }));
   r.post('/users/:id/all-items', wrap(async req => {

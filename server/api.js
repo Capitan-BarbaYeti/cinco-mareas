@@ -11,6 +11,7 @@ import * as seasons from './services/seasons.js';
 import * as friends from './services/friends.js';
 import * as chat from './services/chat.js';
 import * as progress from './services/progress.js';
+import * as trade from './services/trade.js';
 import { rankInfo } from '../shared/ranks.js';
 import { GAME_CONFIG } from '../shared/config.js';
 import { announcement, maintenance } from './settings.js';
@@ -69,6 +70,7 @@ export function createApi(db, lobby) {
       ok: true, profile, season: ov.season, events: ov.events, seasonMe: ov.me,
       pendingRewards: pendingTiers, friends: fr.friends, notifications, online: lobby.onlineCount(), avatars: accounts.AVATARS,
       rank: rankInfo(ov.me.points), seasonPayouts: await seasons.unseenPayouts(db, uid),
+      portraits: (await trade.unlockPortraits(db, uid), await trade.listPortraits(db, uid)), portraitCopies: GAME_CONFIG.economy.portraitCopies, collection: await coll.getCollection(db, uid),
       referral: { code: await progress.ensureRefCode(db, uid), ...(await progress.referralStats(db, uid)) },
       bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: await progress.botRewardsToday(db, uid) },
       inMatch: lobby.userMatch.get(uid) || null,
@@ -86,7 +88,40 @@ export function createApi(db, lobby) {
 
   // Tienda
   r.get('/shop', auth, wrap(async req => ({ ok: true, shop: shop.shopCatalog(await accounts.getOwnedItems(db, req.user.id)) })));
-  r.post('/shop/buy', auth, wrap(async req => ({ ok: true, ...(await shop.buy(db, req.user.id, req.body?.kind, req.body?.itemId)) })));
+  const portraitNotice = async (uid) => {
+    const ids = await trade.unlockPortraits(db, uid);
+    for (const text of trade.portraitText(ids)) lobby.send(uid, 'notice', { text });
+    return ids;
+  };
+  r.post('/shop/buy', auth, wrap(async req => {
+    const r2 = await shop.buy(db, req.user.id, req.body?.kind, req.body?.itemId);
+    return { ok: true, ...r2, portraits: await portraitNotice(req.user.id) };
+  }));
+
+  // Repetidas: desguace e intercambios
+  r.get('/spares', auth, wrap(async req => ({ ok: true, spares: await trade.spares(db, req.user.id), scrapValue: GAME_CONFIG.economy.scrapValue })));
+  r.get('/spares/:username', auth, wrap(async req => {
+    const u = await db.one('SELECT id, username FROM users WHERE username_lc = $1', [String(req.params.username).toLowerCase()]);
+    if (!u) throw new HttpError(404, 'No hay ningún pirata con ese nombre.');
+    return { ok: true, user: u.username, spares: await trade.spares(db, u.id) };
+  }));
+  r.post('/scrap', auth, wrap(async req => ({ ok: true, ...(await trade.scrap(db, req.user.id, req.body?.cardId, req.body?.n)) })));
+  r.get('/trades', auth, wrap(async req => ({ ok: true, trades: await trade.listTrades(db, req.user.id) })));
+  r.post('/trades', auth, wrap(async req => {
+    const t = await trade.propose(db, req.user.id, req.body?.to, req.body?.give, req.body?.want);
+    lobby.send(t.toId, 'notice', { text: `🔄 ${req.user.username} te propone un intercambio de cartas. Míralo en Colección → Intercambios.` });
+    lobby.send(t.toId, 'trade:update', {});
+    return { ok: true, id: t.id };
+  }));
+  r.post('/trades/:id/:action', auth, wrap(async req => {
+    const r2 = await trade.respond(db, req.user.id, Number(req.params.id), req.params.action);
+    const other = r2.trade.from_id === req.user.id ? r2.trade.to_id : r2.trade.from_id;
+    const verb = { accepted: 'ha aceptado', declined: 'ha rechazado', cancelled: 'ha cancelado' }[r2.status];
+    lobby.send(other, 'notice', { text: `🔄 ${req.user.username} ${verb} el intercambio.` });
+    lobby.send(other, 'trade:update', {});
+    if (r2.unlocked) for (const [uid, ids] of Object.entries(r2.unlocked)) for (const text of trade.portraitText(ids)) lobby.send(Number(uid), 'notice', { text });
+    return { ok: true, status: r2.status };
+  }));
 
   // Temporada y clasificación
   r.get('/season', auth, wrap(async req => ({ ok: true, ...(await seasons.seasonOverview(db, req.user.id)) })));

@@ -575,10 +575,7 @@ export function renderMatch(root) {
         h('div.row.wrap.center',
           h('a.btn', { href: '#/inicio' }, 'Volver al menú'),
           o.mode === 'bot'
-            ? h('button.btn.gold', { onclick: async () => {
-              if (wasOffline) { leaveOffline(); startBotMatch(rematchCrew, rematchDev); return; }
-              const r = await request('bot:start', { crewId: rematchCrew }); if (!r.ok) toast(r.error, 'error');
-            } }, 'Revancha')
+            ? h('a.btn.gold', { href: '#/jugar' }, 'Elegir otra batalla')
             : h('button.btn.gold', { onclick: async () => {
               const r = await request('queue:join');
               if (!r.ok) toast(r.error, 'error');

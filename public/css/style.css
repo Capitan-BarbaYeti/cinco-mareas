@@ -891,3 +891,23 @@ code.big { font-size: 1.3rem; background: rgba(0,0,0,.4); padding: .2rem .5rem; 
 .brand-emblem { width: 34px; height: 34px; border-radius: 50%; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
 .brand > span { font-family: var(--title); }
 .ubadge.net { color: #e8e0c8; right: 4px; bottom: 44px; }
+
+/* Repetidas, intercambios y retratos */
+.spare-list { list-style: none; padding: 0; margin: .3rem 0; display: grid; gap: 3px; max-height: 340px; overflow-y: auto; }
+.spare { display: flex; align-items: center; gap: .4rem; padding: .3rem .5rem; border-radius: 5px; background: rgba(0,0,0,.25); border-left: 3px solid #8a7a6a; }
+.spare.r-rara { border-left-color: #4aa0ff; } .spare.r-epica { border-left-color: #b070ff; } .spare.r-legendaria { border-left-color: #ffcc33; }
+.spare-act { margin-left: auto; display: flex; gap: .3rem; align-items: center; }
+.tag.r-rara { color: #6ab0ff; } .tag.r-epica { color: #c08aff; } .tag.r-legendaria { color: #ffd04a; }
+.trades { list-style: none; padding: 0; display: grid; gap: .4rem; }
+.trade { padding: .5rem .7rem; }
+.avatar.portrait { border-radius: 50%; overflow: hidden; }
+.avatar.portrait .px-art { width: 100%; height: 100%; object-fit: cover; transform: scale(1.25) translateY(6%); }
+.avatar.portrait.r-rara { box-shadow: 0 0 0 2px #4aa0ff, 0 3px 8px rgba(0,0,0,.6); }
+.avatar.portrait.r-epica { box-shadow: 0 0 0 2px #b070ff, 0 3px 8px rgba(0,0,0,.6); }
+.avatar.portrait.r-legendaria { box-shadow: 0 0 0 2px #ffcc33, 0 0 10px rgba(255,204,51,.6); }
+.home-portrait { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1; box-shadow: 0 0 0 3px var(--gold-2), 0 10px 22px rgba(0,0,0,.6); }
+.home-portrait.r-rara { box-shadow: 0 0 0 3px #4aa0ff, 0 10px 22px rgba(0,0,0,.6); }
+.home-portrait.r-epica { box-shadow: 0 0 0 3px #b070ff, 0 0 18px rgba(176,112,255,.4), 0 10px 22px rgba(0,0,0,.6); }
+.home-portrait.r-legendaria { box-shadow: 0 0 0 3px #ffcc33, 0 0 22px rgba(255,204,51,.45), 0 10px 22px rgba(0,0,0,.6); }
+.home-portrait-tag { position: absolute; left: 0; right: 0; bottom: 0; padding: .3rem .5rem; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: #f2e6c4; font-family: var(--title); text-align: center; }
+.portrait-next { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-top: .3rem; }
