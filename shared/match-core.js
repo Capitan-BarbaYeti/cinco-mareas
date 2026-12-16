@@ -13,6 +13,14 @@ import { applyPlacements } from './formation.js';
 import { tideCard } from './tides.js';
 import { resolveCombat, checkOutcome } from './combat.js';
 
+// Rescate: solo vuelven cartas normales que cumplan el coste; nunca legendarias,
+// fichas, ni otras cartas de Rescate (así no hay bucles infinitos).
+export function canRecover(cardId, max = 99) {
+  const c = CARD_BY_ID[cardId];
+  return !!c && !c.token && c.rarity !== 'legendaria' && c.cost <= max
+    && !(c.abilities || []).some(a => a.key === 'salvage' || a.key === 'wake');
+}
+
 let randomInt = (a, b) => a + Math.floor(Math.random() * (b - a));
 let randomUUID = () => (globalThis.crypto?.randomUUID?.() || 'loc-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
 export function setRandomSource(intFn, uuidFn) { randomInt = intFn; randomUUID = uuidFn; }
@@ -54,6 +62,8 @@ export class Match {
       // top: cartas fijas que se roban primero (solo partidas de prueba del administrador)
       pile: [...(p.top || []), ...shuffle(p.deck)].map(cardId => ({ uid: `${i}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId })),
       hand: [],
+      used: [],          // cartas ya jugadas (para Rescate)
+      bonus: { draw: 0, recover: [] }, // robos extra para la próxima ronda
       board: Array.from({ length: cfg.lanes }, () => []),
       confirmed: false,
       pending: null,      // formación confirmada, oculta hasta la revelación
@@ -83,6 +93,20 @@ export class Match {
     }
   }
 
+  // Robos extra ganados con cartas en la ronda anterior. Con la mano llena no se roba
+  // (la carta se queda en el mazo, no se pierde).
+  applyBonus(p) {
+    const b = p.bonus; p.bonus = { draw: 0, recover: [] };
+    for (let i = 0; i < b.draw && p.pile.length && p.hand.length < this.cfg.hand.maxSize; i++) p.hand.push(p.pile.shift());
+    for (const r of b.recover) for (let i = 0; i < r.n && p.hand.length < this.cfg.hand.maxSize; i++) {
+      const ok = p.used.map((id, k) => [id, k]).filter(([id]) => canRecover(id, r.max));
+      if (!ok.length) break;
+      const [cardId, k] = ok[randomInt(0, ok.length)];
+      p.used.splice(k, 1);
+      p.hand.push({ uid: `${p.idx}-${++this.seq}-${randomInt(1e6, 1e7)}`, cardId, recovered: true });
+    }
+  }
+
   start() {
     for (const p of this.players) this.draw(p, this.cfg.hand.initialDraw);
     this.startPrep();
@@ -94,6 +118,7 @@ export class Match {
     this.phase = 'prep';
     for (const p of this.players) {
       if (this.round > 1) this.draw(p, this.cfg.hand.drawPerRound);
+      this.applyBonus(p);
       if (this.cfg.tide?.mods?.refill) this.draw(p, this.cfg.hand.maxSize - p.hand.length);
       p.confirmed = false;
       p.pending = null;
@@ -157,11 +182,16 @@ export class Match {
     const deployed = this.players.map(p => (p.pending.placedUids || []).length);
     for (const p of this.players) {
       const placed = new Set(p.pending.placedUids);
+      for (const c of p.hand) if (placed.has(c.uid)) p.used.push(c.cardId);
       p.hand = p.hand.filter(c => !placed.has(c.uid));
     }
     const revealed = this.players.map(p => p.pending.lanes.map(l => l.map(u => ({ ...publicUnit(u), isNew: !!u.isNew }))));
     const { sides, events } = resolveCombat(this.players.map(p => ({ heroHp: p.hp, maxHp: p.maxHp, lanes: p.pending.lanes })), this.cfg, () => randomInt(0, 1_000_000_000) / 1_000_000_000);
     this.players.forEach((p, i) => { p.hp = sides[i].heroHp; p.board = sides[i].lanes; p.pending = null; });
+    for (const e of events) {
+      if (e.t === 'draw') this.players[e.side].bonus.draw += e.n;
+      if (e.t === 'recover') this.players[e.side].bonus.recover.push({ n: e.n, max: e.max });
+    }
     // Marea Maldita: al final de la ronda se lleva a todos los personajes.
     if (this.cfg.tide?.mods?.wipe && this.players.some(p => p.board.some(l => l.length))) {
       events.push({ t: 'wipe' });
@@ -290,6 +320,7 @@ export class Match {
       me: {
         username: me.username, avatar: me.avatar, heroId: me.heroId, look: me.look, hp: me.hp, maxHp: me.maxHp, energy: me.energy,
         hand: me.hand.map(c => ({ uid: c.uid, cardId: c.cardId })),
+        usedCount: me.used.length,
         board: me.board.map(l => l.map(publicUnit)),
         confirmed: me.confirmed,
         // Tu propia formación bloqueada (para poder recargar la página).

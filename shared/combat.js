@@ -25,6 +25,8 @@ import { canJoinLane } from './formation.js';
 import { abilityValue, CARDS, CARD_BY_ID } from './cards.js';
 
 function ab(u, key) { return abilityValue(u, key); }
+// Coste máximo de la carta que se puede recuperar con Rescate / Último encargo.
+function abMax(u, key) { return (u.abilities || []).find(a => a.key === key)?.max ?? 99; }
 
 // sides: [{ heroHp, maxHp?, lanes: [[unit, unit?] x5] }, {...}]
 // unit: { uid, cardId, name, atk, hp, maxHp, bff, abilities, poison?, revived? }
@@ -130,6 +132,10 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
           }
           u.dead = true;
           events.push({ t: 'death', lane: L, side: s, uid: u.uid });
+          const lw = ab(u, 'lastwill');
+          if (lw) events.push({ t: 'draw', lane: L, side: s, uid: u.uid, n: lw, why: 'lastwill' });
+          const wk = ab(u, 'wake');
+          if (wk) events.push({ t: 'recover', lane: L, side: s, uid: u.uid, n: wk, max: abMax(u, 'wake'), why: 'wake' });
           const k = u.killedBy;
           if (k) {
             const kl = where.get(k.uid);
@@ -140,6 +146,8 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
           if (k) {
             const killer = [...where.entries()].find(([uid]) => uid === k.uid);
             const kUnit = killer ? sides[killer[1].s].lanes[killer[1].L].find(x => x.uid === k.uid) : null;
+            const lt = kUnit ? ab(kUnit, 'loot') : 0;
+            if (lt) events.push({ t: 'draw', side: k.side, uid: k.uid, n: lt, why: 'loot' });
             const pl = kUnit ? ab(kUnit, 'plunder') : 0;
             if (pl) {
               const amount = healHero(k.side, pl);
@@ -322,6 +330,9 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
 
   // Desembarco: los recién llegados golpean al héroe enemigo antes del combate
   for (let s = 0; s < 2; s++) for (let L = 0; L < NL; L++) for (const u of sides[s].lanes[L]) {
+    // Avistamiento y Rescate: se activan al desplegarse (las cartas llegan al empezar la siguiente ronda)
+    if (u.isNew && ab(u, 'scout')) events.push({ t: 'draw', lane: L, side: s, uid: u.uid, n: ab(u, 'scout'), why: 'scout' });
+    if (u.isNew && ab(u, 'salvage')) events.push({ t: 'recover', lane: L, side: s, uid: u.uid, n: ab(u, 'salvage'), max: abMax(u, 'salvage'), why: 'salvage' });
     const ld = u.isNew ? ab(u, 'landing') : 0;
     if (ld) {
       sides[1 - s].heroHp -= ld;
@@ -437,6 +448,8 @@ export function resolveCombat(inputSides, cfg = GAME_CONFIG, rng = Math.random) 
   for (let s = 0; s < 2; s++) {
     for (let L = 0; L < NL; L++) {
       for (const u of sides[s].lanes[L]) {
+        const sv = ab(u, 'survivor');
+        if (sv && isAlive(u)) events.push({ t: 'draw', lane: L, side: s, uid: u.uid, n: sv, why: 'survivor' });
         const g = ab(u, 'growth');
         if (g) { u.atk += g; events.push({ t: 'grow', lane: L, side: s, uid: u.uid, amount: g, atk: u.atk }); }
         const r = ab(u, 'regen');

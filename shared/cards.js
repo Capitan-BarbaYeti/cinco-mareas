@@ -50,6 +50,12 @@ export const ABILITIES = {
   pull:         { name: 'Arrastrar',   text: n => `Al entrar, si no tiene a nadie delante, arrastra frente a él al personaje de delante de uno de los carriles enemigos de los lados (al azar)${n ? ` y le hace ${n} de daño` : ''}.` },
   push:         { name: 'Empujar',     text: n => `Al entrar, empuja al personaje de delante de su carril a un carril de al lado (al azar)${n ? ` y le hace ${n} de daño` : ''}. Solo mueve al de delante.` },
   anchor:       { name: 'Ancla',       text: () => 'No puede ser arrastrado ni empujado.' },
+  scout:        { name: 'Avistamiento', text: n => `Al desplegarse, robas ${n === 1 ? '1 carta' : n + ' cartas'} del mazo al empezar la siguiente ronda.` },
+  loot:         { name: 'Rapiña',      text: n => `Cada vez que mata a un enemigo, robas ${n === 1 ? '1 carta' : n + ' cartas'} al empezar la siguiente ronda.` },
+  lastwill:     { name: 'Último aliento', text: n => `Al morir, robas ${n === 1 ? '1 carta' : n + ' cartas'} al empezar la siguiente ronda.` },
+  survivor:     { name: 'Bitácora',    text: n => `Si sigue vivo al final de la ronda, robas ${n === 1 ? '1 carta' : n + ' cartas'}.` },
+  salvage:      { name: 'Rescate',     text: (n, a) => `Al desplegarse, recupera ${n === 1 ? '1 carta' : n + ' cartas'} al azar de las que ya jugaste esta partida (coste ${a?.max ?? '?'} o menos; ni legendarias ni otras de Rescate).` },
+  wake:         { name: 'Último encargo', text: (n, a) => `Al morir, recupera ${n === 1 ? '1 carta' : n + ' cartas'} al azar de las que ya jugaste esta partida (coste ${a?.max ?? '?'} o menos; ni legendarias ni otras de Rescate).` },
   ghostform:    { name: 'Forma espectral', text: () => 'Al morir no muere: vuelve como Capitán BarbaYeti Espectral, con el mismo ataque y toda su vida.' },
   sides:        { name: 'Furia lateral', text: () => 'En su primer golpe de cada ronda, golpea también con todo su ataque al de delante de los dos carriles de los lados.' },
   immune:       { name: 'Inmune',      text: () => 'No le afectan la Red ni el Veneno.' },
@@ -58,7 +64,7 @@ export const ABILITIES = {
 
 export function abilityText(ab) {
   const def = ABILITIES[ab.key];
-  return def ? `${def.name}: ${def.text(ab.value)}` : ab.key;
+  return def ? `${def.name}: ${def.text(ab.value, ab)}` : ab.key;
 }
 
 export const HEROES = [
@@ -192,6 +198,38 @@ export const CARDS = [
     art: 'dutchman', abilities: [{ key: 'revive', value: 1 }, { key: 'summon', value: 2 }], desc: 'Condenado a navegar para siempre. Y a llevarse a quien se cruce.' },
   { id: 'c_calypso',   name: 'Calypso, Señora del Mar', rarity: 'legendaria', cost: 5, atk: 3, hp: 6, bff: true, role: 'equilibrado', set: 'mareas',
     art: 'calypso', abilities: [{ key: 'landing', value: 2 }, { key: 'tavern', value: 1 }, { key: 'net', value: 1 }], desc: 'El mar le obedece. Los piratas, también, si saben lo que les conviene.' },
+  // ---- Set «Mapas y Botines»: cartas que hacen robar (las de Rescate recuperan cartas ya jugadas) ----
+  { id: 'c_recadero',   name: 'Grumete de los Recados', rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'apoyo', set: 'botines',
+    art: 'errandboy', abilities: [{ key: 'scout', value: 1 }], desc: 'Va, viene, trae cartas y se olvida de traer el ron.' },
+  { id: 'c_cotorra',    name: 'Cotorra Chismosa',     rarity: 'comun', cost: 1, atk: 1, hp: 1, bff: true, role: 'apoyo', set: 'botines',
+    art: 'gossipbird', abilities: [{ key: 'lastwill', value: 1 }], desc: 'Hasta con su último graznido te chiva algo útil.' },
+  { id: 'c_botellero',  name: 'Mensajero de la Botella', rarity: 'comun', cost: 2, atk: 2, hp: 1, bff: true, role: 'ataque', set: 'botines',
+    art: 'bottleman', abilities: [{ key: 'lastwill', value: 1 }], desc: 'Siempre lleva un mensaje encima. Casi siempre es para ti.' },
+  { id: 'c_tahur',      name: 'Tahúr de Cubierta',    rarity: 'comun', cost: 2, atk: 2, hp: 2, bff: true, role: 'ataque', set: 'botines',
+    art: 'cardsharp', abilities: [{ key: 'loot', value: 1 }], desc: 'Gana a las cartas, a los dados y a los cuchillos.' },
+  { id: 'c_cofa',       name: 'Vigía de la Cofa',     rarity: 'comun', cost: 2, atk: 1, hp: 3, bff: false, role: 'apoyo', set: 'botines',
+    art: 'lookout', abilities: [{ key: 'scout', value: 1 }], desc: '¡Tierra a la vista! Bueno, más cartas a la vista.' },
+  { id: 'c_cartografa', name: 'Cartógrafa Errante',   rarity: 'rara', cost: 3, atk: 2, hp: 3, bff: false, role: 'apoyo', set: 'botines',
+    art: 'cartographer', abilities: [{ key: 'scout', value: 2 }], desc: 'Dibuja el mapa antes de que exista la isla.' },
+  { id: 'c_escribano',  name: 'Escribano de Bitácora', rarity: 'rara', cost: 3, atk: 1, hp: 4, bff: false, role: 'resistente', set: 'botines',
+    art: 'scribe', abilities: [{ key: 'survivor', value: 1 }], desc: 'Apunta todo. Sobre todo, quién le debe dinero.' },
+  { id: 'c_saqueador',  name: 'Saqueador de Pecios',  rarity: 'rara', cost: 4, atk: 3, hp: 4, bff: false, role: 'ataque', set: 'botines',
+    art: 'wrecker', abilities: [{ key: 'loot', value: 1 }, { key: 'frenzy', value: 1 }], desc: 'Cada barco hundido es una tienda gratis.' },
+  { id: 'c_adivina',    name: 'Adivina de las Cartas', rarity: 'epica', cost: 4, atk: 2, hp: 4, bff: false, role: 'apoyo', set: 'botines',
+    art: 'fortune', abilities: [{ key: 'scout', value: 1 }, { key: 'lastwill', value: 2 }], desc: 'Ya sabía que ibas a leer esto.' },
+  { id: 'c_intendente', name: 'Intendente del Puerto', rarity: 'epica', cost: 5, atk: 3, hp: 6, bff: false, role: 'resistente', set: 'botines',
+    art: 'quartermaster', abilities: [{ key: 'scout', value: 1 }, { key: 'survivor', value: 1 }], desc: 'Nada entra ni sale del puerto sin pasar por su libreta.' },
+  // Rescate: recuperan cartas que ya jugaste. Cuerpos flojos para compensar.
+  { id: 'c_buzo',       name: 'Buzo de Pecios',       rarity: 'rara', cost: 3, atk: 1, hp: 3, bff: false, role: 'apoyo', set: 'botines',
+    art: 'diver', abilities: [{ key: 'salvage', value: 1, max: 2 }], desc: 'Baja al fondo y sube lo que se te cayó en la ronda anterior.' },
+  { id: 'c_sepulturera', name: 'Sepulturera de la Cala', rarity: 'rara', cost: 3, atk: 2, hp: 2, bff: true, role: 'apoyo', set: 'botines',
+    art: 'gravedigger', abilities: [{ key: 'wake', value: 1, max: 3 }], desc: 'Entierra a los suyos… y a veces los desentierra.' },
+  { id: 'c_bruja_ahogados', name: 'Bruja de los Ahogados', rarity: 'epica', cost: 5, atk: 2, hp: 4, bff: false, role: 'apoyo', set: 'botines',
+    art: 'drownwitch', abilities: [{ key: 'salvage', value: 1, max: 4 }], desc: 'El mar le devuelve lo que se tragó, si ella lo pide con educación.' },
+  { id: 'c_arqueologa', name: 'Arqueóloga de Naufragios', rarity: 'epica', cost: 5, atk: 2, hp: 3, bff: false, role: 'apoyo', set: 'botines',
+    art: 'archaeologist', abilities: [{ key: 'salvage', value: 2, max: 2 }], desc: 'Ha catalogado cada tabla de cada barco hundido. Dos veces.' },
+  { id: 'c_almirante_hundido', name: 'Almirante de la Flota Hundida', rarity: 'legendaria', cost: 7, atk: 4, hp: 6, bff: false, role: 'resistente', set: 'botines',
+    art: 'sunkenadmiral', abilities: [{ key: 'salvage', value: 1, max: 5 }, { key: 'wake', value: 1, max: 3 }], desc: 'Su flota se hundió entera. Él no se dio por enterado.' },
   // Carta especial: solo sale en cofres en la arena 10 y con rango Capitán o superior.
   { id: 'c_barbayeti', name: 'Capitán BarbaYeti',   rarity: 'legendaria', cost: 6, atk: 5, hp: 6, bff: false, role: 'resistente', set: 'garfios',
     art: 'barbayeti', abilities: [{ key: 'ghostform', value: 1 }], special: 'barbayeti',

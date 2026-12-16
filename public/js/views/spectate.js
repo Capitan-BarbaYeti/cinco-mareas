@@ -68,6 +68,8 @@ export async function renderSpectate(root) {
       } else if (e.t === 'transform') {
         lanes[e.side] = lanes[e.side].map(l => l.map(u => u.uid === e.uid ? { ...u, ...e.unit } : u));
         addLog(e.ghost ? `👻 El Capitán BarbaYeti vuelve en su forma espectral.` : `🎁 Sale ${CARD_BY_ID[e.unit.cardId]?.name}.`, 'death'); SFX.reveal(); drawBoard(lanes); await sleep(600);
+      } else if (e.t === 'draw' || e.t === 'recover') {
+        addLog(`${e.t === 'draw' ? '📜' : '♻️'} ${view.sides[e.side].username} ${e.t === 'draw' ? 'robará' : 'recuperará'} ${e.n === 1 ? '1 carta' : e.n + ' cartas'}.`, 'round');
       } else if (e.t === 'wipe') { addLog('🌊 La marea se lleva a todos.', 'death'); for (const sd of [0, 1]) lanes[sd] = lanes[sd].map(() => []); drawBoard(lanes); await sleep(500);
       } else if (e.t === 'deathblast') { hp[e.targetSide] = e.heroHp; SFX.cannon(); drawBars(hp); await sleep(400); }
       else if (e.t === 'end') { addLog(`Fin de la ronda: ${view.sides[0].username} ${e.heroHp[0]} · ${view.sides[1].username} ${e.heroHp[1]}`, 'round'); }

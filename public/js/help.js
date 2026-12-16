@@ -31,7 +31,7 @@ export const HELP = {
   ]],
   temporada: ['🧭 Temporada', () => [
     p('Las partidas públicas dan puntos de rango. Hay 10 rangos, de Grumete a Leyenda de las Cinco Mareas. Los primeros se suben rápido; los últimos cuestan mucho, y a partir de Contramaestre perder resta puntos.'),
-    p('Al acabar la temporada cobras doblones según tu rango, y los puntos vuelven a empezar.'),
+    p('Al acabar la temporada cobras doblones según tu rango, y los puntos vuelven a empezar. Pero durante la primera semana de la nueva tienes un impulso: los puntos que ganas se multiplican, más cuanto más alto terminaste.'),
     p('Llegar a ', b('Capitán Pirata'), ' desbloquea para siempre la piel ', b('Capitán Fantasma'), ' para tu pirata.'),
   ]],
   pirata: ['🏴‍☠️ Mi pirata', () => [

@@ -507,6 +507,16 @@ export function renderMatch(root) {
           addLog(`🍺 ${cap(label(e.src, e.side))} invita a una ronda: ${unitName(e.uid)} recupera ${e.amount}.`);
           if (!skip) { renderBoard(); flash(e.uid, 'healed', `+${e.amount}❤`); } await wait(300); break;
         }
+        case 'draw': {
+          const mine = e.side === view.you, n = e.n === 1 ? '1 carta' : `${e.n} cartas`;
+          addLog(`📜 ${label(e.uid, e.side)}: ${mine ? `robarás ${n}` : `el rival robará ${n}`} al empezar la siguiente ronda.`, mine ? 'good' : 'bad');
+          if (!skip) flash(e.uid, 'buffed', `+${e.n}🂠`); await wait(380); break;
+        }
+        case 'recover': {
+          const mine = e.side === view.you, n = e.n === 1 ? '1 carta' : `${e.n} cartas`;
+          addLog(`♻️ ${label(e.uid, e.side)}: ${mine ? `recuperarás ${n} que ya jugaste` : `el rival recuperará ${n} que ya jugó`} (coste ${e.max} o menos).`, mine ? 'good' : 'bad');
+          if (!skip) flash(e.uid, 'buffed', '♻️'); await wait(380); break;
+        }
         case 'plunder':
           disp.hp[e.side] = e.heroHp;
           addLog(`💰 Botín de ${label(e.uid, e.side)}: ${e.side === view.you ? 'tu héroe' : 'el héroe rival'} recupera ${e.amount}.`, e.side === view.you ? 'good' : 'bad');
