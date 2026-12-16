@@ -18,6 +18,12 @@ export const RANKS = [
 ];
 export const RANK_GAIN = { win: 3, draw: 1 };
 
+// Impulso de inicio de temporada: el rango vuelve a 0, pero durante los primeros días
+// los puntos que GANAS (victorias y empates) se multiplican según el rango con el que
+// terminaste la temporada anterior. Las derrotas no se multiplican.
+export const SEASON_BOOST = { days: 7, mult: [1, 1.3, 1.3, 1.6, 1.6, 2, 2, 2.3, 2.6, 3] }; // por rango (Grumete … Leyenda)
+export const boostFor = level => SEASON_BOOST.mult[Math.max(0, Math.min(SEASON_BOOST.mult.length - 1, (level || 1) - 1))];
+
 export function rankIndex(points = 0) {
   let i = 0;
   for (let k = 0; k < RANKS.length; k++) if (points >= RANKS[k].min) i = k;
@@ -31,9 +37,9 @@ export function rankInfo(points = 0) {
     progress: next ? (points - r.min) / (next.min - r.min) : 1, losePenalty: r.lose, seasonCoins: r.seasonCoins };
 }
 // Cambio de puntos tras una partida competitiva. Nunca baja de 0.
-export function rankDelta(result, points = 0) {
-  if (result === 'win') return RANK_GAIN.win;
-  if (result === 'draw') return RANK_GAIN.draw;
+export function rankDelta(result, points = 0, mult = 1) {
+  if (result === 'win') return Math.round(RANK_GAIN.win * mult);
+  if (result === 'draw') return Math.round(RANK_GAIN.draw * mult);
   const lose = Math.min(points, RANKS[rankIndex(points)].lose);
   return lose > 0 ? -lose : 0;
 }

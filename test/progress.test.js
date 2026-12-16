@@ -116,6 +116,18 @@ test('rango competitivo: solo partidas públicas, y se cobra al cerrar la tempor
   // Repartir otra vez no paga dos veces
   const { settleEndedSeasons } = await import('../server/services/seasons.js');
   assert.equal((await settleEndedSeasons(env.srv.db)).length, 0);
+  // Impulso de inicio de temporada: terminó en Capitán → x2 en los puntos que gana durante 7 días.
+  assert.equal(me.seasonBoost.mult, 2);
+  assert.equal((await b.api('/me')).seasonBoost, null, 'Grumete no tiene impulso');
+  const r2 = await mk('public');
+  assert.equal(r2[a.userId].reward.rankPoints, 6);
+  assert.equal(r2[a.userId].reward.rankBoost, 2);
+  assert.equal(r2[b.userId].reward.rankPoints, 0);
+  assert.equal((await a.api('/season')).boost.rank, 'Capitán');
+  // Pasada la semana, se acaba el impulso.
+  await env.srv.db.query("UPDATE seasons SET starts_at = now() - interval '8 days' WHERE id = $1", [next.id]);
+  assert.equal((await mk('public'))[a.userId].reward.rankPoints, 3);
+  assert.equal((await a.api('/me')).seasonBoost, null);
   a.close(); b.close();
 });
 

@@ -1,7 +1,7 @@
 // Arranque de la aplicación de una sola página (los menús cambian sin recargar).
 import { music, musicButton, setScene } from './music.js';
 import { renderMessages } from './views/messages.js';
-import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs, rankEmblem, pirateHtml } from './core.js';
+import { store, h, clear, on, api, setToken, refreshMe, connectSocket, toast, avatarEl, modal, busy, prefs, rankEmblem, pirateHtml, timeLeft } from './core.js';
 import { HEROES, HERO_BY_ID, COSMETICS, CARD_BY_ID } from '/shared/cards.js';
 import { artImg } from './art.js';
 import { RANKS } from '/shared/ranks.js';
@@ -88,14 +88,17 @@ function buildShell() {
     const rk = store.me.rank;
     if (rk) {
       clear(rankBox).append(rankEmblem(rk.level, rk.color), h('span.rank-txt', h('b', rk.name), h('span.rank-bar', h('span', { style: { width: Math.round(rk.progress * 100) + '%', background: rk.color } }))));
-      rankBox.title = `Rango competitivo: ${rk.name} (${rk.points} puntos)${rk.next ? ` · te faltan ${rk.next.missing} para ${rk.next.name}` : ' · ¡rango máximo!'}`;
+      const bo = store.me.seasonBoost;
+      if (bo) rankBox.append(h('span.boost-tag', `🚀x${bo.mult}`));
+      rankBox.title = `Rango competitivo: ${rk.name} (${rk.points} puntos)${rk.next ? ` · te faltan ${rk.next.missing} para ${rk.next.name}` : ' · ¡rango máximo!'}` + (bo ? ` · impulso x${bo.mult} en los puntos que ganas (termina en ${timeLeft(bo.until)})` : '');
     }
     if (store.me.seasonPayouts?.length && !upd.shownPayout) {
       upd.shownPayout = true;
       const list = store.me.seasonPayouts;
       modal('🏆 ¡Fin de temporada!', h('div', list.map(p => h('p', `${p.season}: terminaste como `, h('b', p.rank_name || rankName(p.rank)), ` (${p.points} puntos)`,
         p.coins > 0 ? h('span', ' y recibes ', h('b', `${p.coins} doblones`), '.') : '. Juega partidas competitivas para ganar doblones la próxima vez.')),
-        h('p.small.muted', 'El rango se ha reiniciado: ¡a escalar de nuevo!')), [{ label: '¡Arrr!', primary: true }])
+        h('p.small.muted', 'El rango se ha reiniciado: ¡a escalar de nuevo!'),
+        store.me.seasonBoost ? h('p', '🚀 Por tu rango tienes un ', h('b', `impulso x${store.me.seasonBoost.mult}`), ` durante ${timeLeft(store.me.seasonBoost.until)}: los puntos que ganes en partidas competitivas se multiplican.`) : null), [{ label: '¡Arrr!', primary: true }])
         .then(() => api('/season/payouts/seen', { method: 'POST' }).catch(() => {}));
     }
     nav.querySelectorAll('.admin-only').forEach(a => { a.hidden = !store.me.profile.isAdmin; });

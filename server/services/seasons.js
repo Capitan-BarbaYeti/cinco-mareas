@@ -1,7 +1,7 @@
 import { GAME_CONFIG } from '../../shared/config.js';
 import { computeReward } from '../../shared/rewards.js';
 import { HttpError } from '../errors.js';
-import { rankDelta, rankInfo, RANKS } from '../../shared/ranks.js';
+import { rankDelta, rankInfo, RANKS, SEASON_BOOST, boostFor } from '../../shared/ranks.js';
 
 // Temporada activa. Si no hay ninguna, crea la siguiente automáticamente
 // (las temporadas nunca borran colección, monedas ni cuentas).
@@ -50,6 +50,18 @@ export async function settleEndedSeasons(db, notify = () => {}) {
   return paid;
 }
 
+// Multiplicador de inicio de temporada del jugador (o null si no tiene o ya pasó la semana).
+export async function seasonBoost(q, userId, season) {
+  const until = new Date(new Date(season.starts_at).getTime() + SEASON_BOOST.days * 864e5);
+  if (until <= new Date()) return null;
+  const prev = await q.one(`SELECT p.rank, s.name FROM season_payouts p JOIN seasons s ON s.id = p.season_id
+    WHERE p.user_id = $1 AND p.season_id = (SELECT max(id) FROM seasons WHERE id < $2)`, [userId, season.id]);
+  if (!prev) return null;
+  const mult = boostFor(prev.rank);
+  if (mult <= 1) return null;
+  return { mult, level: prev.rank, rank: RANKS[prev.rank - 1].name, season: prev.name, until: until.toISOString() };
+}
+
 export async function unseenPayouts(db, userId) {
   return db.many(`SELECT p.season_id, s.name AS season, p.rank, p.points, p.coins FROM season_payouts p JOIN seasons s ON s.id = p.season_id
     WHERE p.user_id = $1 AND NOT p.seen ORDER BY p.season_id`, [userId]);
@@ -81,6 +93,7 @@ export async function seasonOverview(db, userId) {
   const myPos = await db.one(
     `SELECT pos::int FROM (SELECT user_id, rank() OVER (ORDER BY points DESC, wins DESC) AS pos
        FROM season_stats WHERE season_id = $1) x WHERE user_id = $2`, [season.id, userId]);
+  const boost = await seasonBoost(db, userId, season);
   const claims = await db.many('SELECT tier FROM season_claims WHERE season_id = $1 AND user_id = $2', [season.id, userId]);
   const claimed = new Set(claims.map(c => c.tier));
   const tiers = GAME_CONFIG.seasonTiers.map((t, i) => ({
@@ -88,7 +101,8 @@ export async function seasonOverview(db, userId) {
   }));
   return {
     season: { id: season.id, name: season.name, startsAt: season.starts_at, endsAt: season.ends_at },
-    events, me: { ...mine, position: myPos?.pos ?? null, rank: rankInfo(mine.points) },
+    events, boost, boostTable: { days: SEASON_BOOST.days, ranks: RANKS.map((r, i) => ({ name: r.name, mult: boostFor(i + 1) })) },
+    me: { ...mine, position: myPos?.pos ?? null, rank: rankInfo(mine.points) },
     leaderboard: board.map(r => ({ ...r, pos: Number(r.pos), rank: rankInfo(r.points).level })), tiers,
     ranks: RANKS.map((r, i) => ({ level: i + 1, name: r.name, min: r.min, lose: r.lose, seasonCoins: r.seasonCoins, color: r.color })),
   };
@@ -130,7 +144,9 @@ export async function recordMatchEnd(db, match) {
            FROM season_stats WHERE season_id = $1) x WHERE user_id = $2`, [season.id, userId]);
       const rw = computeReward(result, multipliers);
       const ranked = match.mode === 'public';
-      rw.rankPoints = ranked ? rankDelta(result, before?.points || 0) : 0;
+      const boost = ranked ? await seasonBoost(t, userId, season) : null;
+      rw.rankPoints = ranked ? rankDelta(result, before?.points || 0, boost?.mult || 1) : 0;
+      if (boost && result !== 'loss') rw.rankBoost = boost.mult;
       let granted = false;
       if (upd) {
         const ins = await t.one(

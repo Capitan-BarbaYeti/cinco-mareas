@@ -1159,3 +1159,5 @@ body.in-match .help-btn { display: none; }
 .match.puppet-enemy .match-main { position: relative; }
 .match.puppet-enemy .match-main::before { content: '🎭 Colocando las cartas del RIVAL'; position: absolute; top: -.2rem; left: 50%; transform: translateX(-50%); z-index: 5;
   background: #b03a2e; color: #fff; font-weight: 700; padding: .2rem .8rem; border-radius: 0 0 10px 10px; font-size: .8rem; white-space: nowrap; pointer-events: none; }
+.boost-box { margin: .6rem 0; padding: .6rem .8rem; border-radius: 10px; border: 1px solid #e8c84a; background: linear-gradient(90deg, rgba(232,200,74,.18), transparent); }
+.boost-tag { margin-left: .3rem; font-size: .75rem; font-weight: 700; color: #1d1408; background: #e8c84a; border-radius: 999px; padding: 0 .35rem; }

@@ -86,7 +86,7 @@ export function createApi(db, lobby) {
     return {
       ok: true, profile, season: ov.season, events: ov.events, seasonMe: ov.me,
       pendingRewards: pendingTiers, friends: fr.friends, notifications, online: lobby.onlineCount(), avatars: accounts.AVATARS,
-      rank: rankInfo(ov.me.points), seasonPayouts,
+      rank: rankInfo(ov.me.points), seasonPayouts, seasonBoost: ov.boost,
       portraits, portraitCopies: GAME_CONFIG.economy.portraitCopies, collection,
       referral: { code: refCode, ...refStats },
       bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: botsToday },

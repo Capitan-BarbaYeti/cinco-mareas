@@ -582,7 +582,7 @@ export function renderMatch(root) {
     let rank = '';
     if (o.mode === 'public' && rw && rw.before && rw.after) {
       const b = rankInfo(rw.before.points), a = rankInfo(rw.after.points);
-      rank = `Rango: ${a.name} · puntos ${rw.before.points} → ${rw.after.points} (${rw.rankPoints >= 0 ? '+' : ''}${rw.rankPoints})` +
+      rank = `Rango: ${a.name} · puntos ${rw.before.points} → ${rw.after.points} (${rw.rankPoints >= 0 ? '+' : ''}${rw.rankPoints}${rw.rankBoost ? `, impulso x${rw.rankBoost}` : ''})` +
         (a.level > b.level ? ` · ¡HAS SUBIDO A ${a.name.toUpperCase()}!` : a.level < b.level ? ` · has bajado a ${a.name}` : '') +
         (a.next ? ` · te faltan ${a.next.missing} para ${a.next.name}` : '');
     } else if (o.mode === 'private') rank = 'Partida privada: no cuenta para el rango competitivo.';

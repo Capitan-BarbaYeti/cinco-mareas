@@ -9,7 +9,7 @@ const REASON = { ko: 'KO', double_ko: 'Doble KO', max_rounds: 'Límite de rondas
 
 export async function renderSeason(root) {
   const [data, { matches: hist }, { pass }] = await Promise.all([api('/season'), api('/matches'), api('/pass')]);
-  const { season, me, tiers, leaderboard, events } = data;
+  const { season, me, tiers, leaderboard, events, boost, boostTable } = data;
   const maxPts = tiers[tiers.length - 1].points;
   const pct = Math.min(100, (me.points / maxPts) * 100);
 
@@ -28,11 +28,13 @@ export async function renderSeason(root) {
       h('div', h('div.muted.small', 'Tu rango competitivo'), h('h2', rk.name), h('div.small', `${rk.points} puntos`),
         rk.next ? h('div.rank-prog', h('div.rank-bar.big', h('span', { style: { width: Math.round(rk.progress * 100) + '%', background: rk.color } })),
           h('div.small.muted', `Te faltan ${rk.next.missing} puntos para ${rk.next.name}`)) : h('div.small', '¡Has llegado a lo más alto!'))),
-    h('p.small.muted', 'Solo cuentan las partidas competitivas (buscar partida pública). Ganar suma 3 puntos y empatar 1. A partir de Contramaestre, perder resta puntos, y cuanto más alto estás, más resta. El rango vuelve a cero cada temporada y, al terminar, cobras doblones según el rango al que hayas llegado.'),
+    boost ? h('div.boost-box', h('b', `🚀 Impulso de inicio de temporada: x${boost.mult}`),
+      h('div.small', `Por terminar ${boost.season} en ${boost.rank}, los puntos que ganas (victorias y empates) se multiplican por ${boost.mult}. Termina en ${timeLeft(boost.until)}.`)) : null,
+    h('p.small.muted', `Solo cuentan las partidas competitivas (buscar partida pública). Ganar suma 3 puntos y empatar 1. A partir de Contramaestre, perder resta puntos, y cuanto más alto estás, más resta. El rango vuelve a cero cada temporada y, al terminar, cobras doblones según el rango al que hayas llegado. Además, durante los primeros ${boostTable.days} días de la temporada siguiente tienes un impulso: los puntos que ganas se multiplican según el rango con el que terminaste (columna «Impulso»).`),
     h('div.table-wrap', h('table.lb.rank-table',
-      h('thead', h('tr', h('th', ''), h('th', 'Rango'), h('th', 'Desde'), h('th', 'Perder resta'), h('th', 'Premio de temporada'))),
+      h('thead', h('tr', h('th', ''), h('th', 'Rango'), h('th', 'Desde'), h('th', 'Perder resta'), h('th', 'Premio de temporada'), h('th', 'Impulso'))),
       h('tbody', data.ranks.map(r => h('tr' + (r.level === rk.level ? '.me' : ''),
-        h('td', rankEmblem(r.level, r.color, 22)), h('td', r.name), h('td', `${r.min} pts`), h('td', r.lose ? `−${r.lose}` : '—'), h('td', r.seasonCoins ? `${r.seasonCoins} ●` : '—')))))));
+        h('td', rankEmblem(r.level, r.color, 22)), h('td', r.name), h('td', `${r.min} pts`), h('td', r.lose ? `−${r.lose}` : '—'), h('td', r.seasonCoins ? `${r.seasonCoins} ●` : '—'), h('td', boostTable.ranks[r.level - 1].mult > 1 ? `x${boostTable.ranks[r.level - 1].mult}` : '—')))))));
 
   const table = h('table.lb',
     h('thead', h('tr', h('th', '#'), h('th', 'Pirata'), h('th', 'Rango'), h('th', 'Pts'), h('th', 'V'), h('th', 'D'), h('th', 'E'))),
