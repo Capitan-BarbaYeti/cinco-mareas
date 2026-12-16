@@ -14,7 +14,7 @@ export const HELP = {
     p(b('Tutorial:'), ' una partida guiada para aprender lo básico.'),
   ]],
   coleccion: ['🃏 Colección', () => [
-    p('Aquí ves todas tus cartas y armas tus ', b('mazos'), `: exactamente ${C.deck.size} cartas, máximo ${C.deck.maxCopies} copias de cada una (${C.deck.maxCopiesLegendary} si es legendaria).`),
+    p('Aquí ves todas tus cartas y armas tus ', b('mazos'), `: exactamente ${C.deck.size} cartas (${C.deck.drawCards} de ellas de robo, del set «Mapas y Botines»), máximo ${C.deck.maxCopies} copias de cada una (${C.deck.maxCopiesLegendary} si es legendaria).`),
     p('El mazo marcado como ', b('activo'), ' es el que usas en las partidas.'),
     p(b('Repetidas e intercambios:'), ' las copias que no usas en tu mazo se pueden cambiar con otros jugadores o desguazar por doblones.'),
     p(b('Retratos:'), ` reúne ${C.economy.portraitCopies} copias de una carta y podrás usar su dibujo como imagen de perfil.`),

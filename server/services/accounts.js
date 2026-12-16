@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from '../../shared/config.js';
+import { GAME_CONFIG, LATEST_NEWS } from '../../shared/config.js';
 import { normalizeLook, canUse, PIRATE_CATS, pirateItem } from '../../shared/pirate.js';
 import { STARTER_COLLECTION, STARTER_DECK, HEROES, COSMETICS, HERO_BY_ID, COSMETIC_BY_ID } from '../../shared/cards.js';
 import { randomBytes } from 'node:crypto';
@@ -29,9 +29,9 @@ export async function register(db, username, password, ref = null) {
 async function createUserTx(t, { username, hash, salt, googleSub = null, email = null, ref = null }) {
   {
     const u = await t.one(
-      `INSERT INTO users (username, username_lc, pass_hash, pass_salt, coins, google_sub, email)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [username, username.toLowerCase(), hash, salt, GAME_CONFIG.economy.startingCoins, googleSub, email]);
+      `INSERT INTO users (username, username_lc, pass_hash, pass_salt, coins, google_sub, email, news_seen)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [username, username.toLowerCase(), hash, salt, GAME_CONFIG.economy.startingCoins, googleSub, email, LATEST_NEWS]);
     for (const [cardId, qty] of Object.entries(STARTER_COLLECTION)) {
       await t.query('INSERT INTO collection (user_id, card_id, qty) VALUES ($1, $2, $3)', [u.id, cardId, qty]);
     }
@@ -92,11 +92,11 @@ export async function getOwnedItems(db, userId) {
 
 export async function getProfile(db, userId) {
   const u = await db.one(
-    `SELECT id, username, email, google_sub IS NOT NULL AS google, avatar, hero_id, card_back, look, coins, active_deck_id, created_at, tutorial_done_at FROM users WHERE id = $1`, [userId]);
+    `SELECT id, username, email, google_sub IS NOT NULL AS google, avatar, hero_id, card_back, look, coins, active_deck_id, created_at, tutorial_done_at, news_seen FROM users WHERE id = $1`, [userId]);
   if (!u) throw new HttpError(404, 'Cuenta no encontrada.');
   const owned = await getOwnedItems(db, userId);
   return {
-    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back, look: normalizeLook(u.look), tutorialDone: !!u.tutorial_done_at,
+    id: u.id, username: u.username, avatar: u.avatar, heroId: u.hero_id, cardBack: u.card_back, look: normalizeLook(u.look), tutorialDone: !!u.tutorial_done_at, newsSeen: u.news_seen,
     coins: u.coins, activeDeckId: u.active_deck_id, createdAt: u.created_at, owned, isAdmin: isAdmin(u), google: u.google, email: u.email,
   };
 }

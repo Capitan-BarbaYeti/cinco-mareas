@@ -62,7 +62,7 @@ test('tienda: cofres, cartas fijas, saldo y sin gastar dos veces', async () => {
   const col = await p.api('/collection');
   const total = Object.values(col.collection).reduce((a, b) => a + b, 0);
   const gained = rs.filter(r => r.ok).reduce((a, r) => a + r.granted.length, 0);
-  assert.equal(total, 17 + gained);
+  assert.equal(total, 22 + gained);
   assert.equal((await p.api('/shop/buy', { method: 'POST', body: { kind: 'hero', itemId: 'h_barbaferro' } })).ok, false, 'héroe gratuito no se compra');
   assert.equal((await p.api('/shop/buy', { method: 'POST', body: { kind: 'coins', itemId: 'x' } })).ok, false);
   assert.equal((await p.api('/me', { method: 'PUT', body: { heroId: 'h_brujula' } })).ok, false, 'héroe no poseído');

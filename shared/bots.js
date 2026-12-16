@@ -41,6 +41,16 @@ export const CREWS = [
     ai: { samples: 380, noise: 0, skip: 0, foresight: true }, hp: 30,
   },
 ];
+
+// Mazos de 20: cada tripulación lleva también sus 5 cartas de robo.
+const DRAW_BY_STARS = {
+  1: ['c_recadero', 'c_recadero', 'c_cotorra', 'c_cotorra', 'c_cofa'],
+  2: ['c_recadero', 'c_cotorra', 'c_botellero', 'c_tahur', 'c_cofa'],
+  3: ['c_tahur', 'c_tahur', 'c_botellero', 'c_cartografa', 'c_escribano'],
+  4: ['c_tahur', 'c_cartografa', 'c_saqueador', 'c_buzo', 'c_escribano'],
+  5: ['c_saqueador', 'c_cartografa', 'c_adivina', 'c_intendente', 'c_bruja_ahogados'],
+};
+for (const c of CREWS) if (c.deck.length < 20) c.deck = [...c.deck, ...(DRAW_BY_STARS[c.stars] || DRAW_BY_STARS[1])];
 export const CREW_BY_ID = Object.fromEntries(CREWS.map(c => [c.id, c]));
 
 const unitOf = (cardId, uid) => {

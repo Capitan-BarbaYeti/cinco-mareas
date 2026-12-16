@@ -4,13 +4,25 @@
 // (autoridad) y el navegador (solo para mostrar y pre-validar).
 // ============================================================
 
+// Avisos que cada jugador ve una sola vez al entrar (id creciente).
+export const NEWS = [
+  { id: 1, title: '📜 ¡Cambian los mazos!', text: [
+    'Desde hoy los mazos tienen 20 cartas en vez de 15.',
+    'De esas 20, exactamente 5 tienen que ser cartas de robo del set «Mapas y Botines» (las que te hacen robar o recuperar cartas).',
+    'Para empezar, te regalamos 5 cartas de robo: Grumete de los Recados, Cotorra Chismosa, Mensajero de la Botella, Tahúr de Cubierta y Vigía de la Cofa.',
+    'Ve a Colección y completa tu mazo: añade esas 5 (u otras de robo que consigas) a tu mazo de siempre. Hasta entonces no podrás jugar partidas online con él.',
+  ] },
+];
+export const LATEST_NEWS = NEWS.length ? NEWS[NEWS.length - 1].id : 0;
+
 export const GAME_CONFIG = {
   heroStartHp: 20,            // Vida inicial del héroe (requisito: 20, configurable)
   lanes: 5,                   // Regla fundamental: exactamente 5 carriles
   maxUnitsPerLane: 2,         // Máximo absoluto por carril (regla BFF)
 
   deck: {
-    size: 15,                 // Tamaño exacto del mazo
+    size: 20,                 // Tamaño exacto del mazo
+    drawCards: 5,             // Exactamente 5 cartas de robo (set «Mapas y Botines»)
     maxCopies: 2,             // Copias máximas de una misma carta
     maxCopiesLegendary: 1,
   },

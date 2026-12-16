@@ -92,6 +92,13 @@ function buildShell() {
       if (bo) rankBox.append(h('span.boost-tag', `🚀x${bo.mult}`));
       rankBox.title = `Rango competitivo: ${rk.name} (${rk.points} puntos)${rk.next ? ` · te faltan ${rk.next.missing} para ${rk.next.name}` : ' · ¡rango máximo!'}` + (bo ? ` · impulso x${bo.mult} en los puntos que ganas (termina en ${timeLeft(bo.until)})` : '');
     }
+    if (store.me.news?.length && !upd.shownNews) {
+      upd.shownNews = true;
+      const list = store.me.news;
+      modal(list.length === 1 ? list[0].title : '📢 Novedades', h('div', list.map(n => h('div', list.length > 1 ? h('h3', n.title) : null, n.text.map(t => h('p', t))))),
+        [{ label: 'Ir a Colección', primary: true, value: 'col' }, { label: 'Más tarde' }])
+        .then(v => { api('/news/seen', { method: 'POST' }).catch(() => {}); if (v === 'col') location.hash = '#/coleccion'; });
+    }
     if (store.me.seasonPayouts?.length && !upd.shownPayout) {
       upd.shownPayout = true;
       const list = store.me.seasonPayouts;

@@ -30,7 +30,7 @@ async function checkDraft(db, userId, cards) {
   if (!Array.isArray(cards) || cards.length > 60) throw new HttpError(400, 'Mazo mal formado.');
   const collection = await getCollection(db, userId);
   const v = validateDeck(cards, collection);
-  const hard = v.errors.filter(e => !e.startsWith('El mazo debe tener exactamente'));
+  const hard = v.errors.filter(e => !e.startsWith('El mazo debe tener exactamente') && !e.startsWith('Te faltan cartas de robo'));
   if (hard.length) throw new HttpError(400, hard.join(' '));
   return v;
 }

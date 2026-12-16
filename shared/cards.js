@@ -301,16 +301,22 @@ export function abilityValue(card, key) {
   return a ? a.value : 0;
 }
 
-// Colección y mazo inicial de una cuenta nueva (15 cartas válidas).
+// Cartas de robo: las del set «Mapas y Botines». Un mazo lleva exactamente 5.
+// (Una carta de otro set con un robo secundario no cuenta.)
+export const isDrawCard = id => CARD_BY_ID[id]?.set === 'botines';
+// Las 5 comunes de robo que se regalan a todo el mundo.
+export const DRAW_GIFT = ['c_recadero', 'c_cotorra', 'c_botellero', 'c_tahur', 'c_cofa'];
+
+// Colección y mazo inicial de una cuenta nueva (20 cartas válidas: 15 + 5 de robo).
 export const STARTER_COLLECTION = {
   c_grumete: 2, c_loro: 2, c_mono: 2, c_marinero: 2, c_artillera: 2,
   c_tuerto: 1, c_cocinero: 2, c_cangrejo: 1, c_cirujana: 1, c_barril: 1,
-  c_contramaestre: 1,
+  c_contramaestre: 1, c_recadero: 1, c_cotorra: 1, c_botellero: 1, c_tahur: 1, c_cofa: 1,
 };
 export const STARTER_DECK = [
   'c_grumete', 'c_grumete', 'c_loro', 'c_loro', 'c_mono', 'c_marinero', 'c_marinero',
   'c_artillera', 'c_artillera', 'c_tuerto', 'c_cocinero', 'c_cangrejo', 'c_cirujana',
-  'c_barril', 'c_contramaestre',
+  'c_barril', 'c_contramaestre', 'c_recadero', 'c_cotorra', 'c_botellero', 'c_tahur', 'c_cofa',
 ];
 
 // Cosméticos de la tienda (dorsos de carta). Se pueden añadir más.

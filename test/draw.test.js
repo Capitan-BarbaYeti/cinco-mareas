@@ -67,3 +67,17 @@ test('en partida: lo robado y lo rescatado llega al empezar la siguiente ronda',
   assert.equal(rec.length, 1, 'el Tahúr vuelve a la mano');
   m.clearTimers();
 });
+
+test('mazos de 20 con exactamente 5 cartas de robo', async () => {
+  const { validateDeck } = await import('../shared/deck.js');
+  const { STARTER_DECK, STARTER_COLLECTION, DRAW_GIFT } = await import('../shared/cards.js');
+  assert.equal(STARTER_DECK.length, 20);
+  assert.ok(validateDeck(STARTER_DECK, STARTER_COLLECTION).ok);
+  const base = STARTER_DECK.filter(id => !DRAW_GIFT.includes(id));
+  const four = validateDeck([...base, ...DRAW_GIFT.slice(0, 4), 'c_grumete'], null);
+  assert.ok(four.errors.some(e => e.startsWith('Te faltan cartas de robo')));
+  const six = validateDeck([...base.slice(1), ...DRAW_GIFT, 'c_recadero'], null);
+  assert.ok(six.errors.some(e => e.startsWith('Máximo 5 cartas de robo')));
+  const { CREWS } = await import('../shared/bots.js');
+  for (const c of CREWS) assert.ok(validateDeck(c.deck, null).ok, c.id);
+});

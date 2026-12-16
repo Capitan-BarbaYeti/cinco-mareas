@@ -18,7 +18,7 @@ import * as arenaSvc from './services/arenas.js';
 import { tradeFee } from '../shared/arenas.js';
 import { rankInfo } from '../shared/ranks.js';
 import { GHOST_RANK } from '../shared/pirate.js';
-import { GAME_CONFIG } from '../shared/config.js';
+import { GAME_CONFIG, NEWS, LATEST_NEWS } from '../shared/config.js';
 import { announcement, maintenance, currentTide } from './settings.js';
 
 export function createApi(db, lobby) {
@@ -87,6 +87,7 @@ export function createApi(db, lobby) {
       ok: true, profile, season: ov.season, events: ov.events, seasonMe: ov.me,
       pendingRewards: pendingTiers, friends: fr.friends, notifications, online: lobby.onlineCount(), avatars: accounts.AVATARS,
       rank: rankInfo(ov.me.points), seasonPayouts, seasonBoost: ov.boost,
+      news: NEWS.filter(n => n.id > (profile.newsSeen || 0)),
       portraits, portraitCopies: GAME_CONFIG.economy.portraitCopies, collection,
       referral: { code: refCode, ...refStats },
       bots: { rewards: GAME_CONFIG.bots.rewards, dailyLimit: GAME_CONFIG.bots.dailyRewardedWins, rewardedToday: botsToday },
@@ -103,6 +104,7 @@ export function createApi(db, lobby) {
   r.get('/pass', auth, wrap(async req => ({ ok: true, pass: await pass.info(db, req.user.id) })));
   r.post('/pass/claim', auth, wrap(async req => ({ ok: true, ...(await pass.claim(db, req.user.id, req.body?.level)) })));
   r.post('/gifts/open', auth, wrap(async req => ({ ok: true, ...(await shop.openGiftChests(db, req.user.id, req.body || {})) })));
+  r.post('/news/seen', auth, wrap(async req => { await db.query('UPDATE users SET news_seen = GREATEST(news_seen, $1) WHERE id = $2', [LATEST_NEWS, req.user.id]); return { ok: true }; }));
   r.post('/tutorial/complete', auth, wrap(async req => ({ ok: true, ...(await shop.completeTutorial(db, req.user.id)) })));
   r.put('/me', auth, wrap(async req => ({ ok: true, profile: await accounts.updateProfile(db, req.user.id, req.body || {}) })));
 

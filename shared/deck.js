@@ -22,5 +22,9 @@ export function validateDeck(cards, collection, cfg = GAME_CONFIG) {
     const owned = collection ? (collection[id] || 0) : Infinity;
     if (n > owned) errors.push(`${card.name}: solo posees ${owned} copia(s).`);
   }
-  return { ok: errors.length === 0, errors, counts };
+  const draws = cards.filter(id => CARD_BY_ID[id]?.set === 'botines').length;
+  const need = cfg.deck.drawCards || 0;
+  if (draws > need) errors.push(`Máximo ${need} cartas de robo (Mapas y Botines); llevas ${draws}.`);
+  else if (draws < need) errors.push(`Te faltan cartas de robo: el mazo debe llevar exactamente ${need} (llevas ${draws}).`);
+  return { ok: errors.length === 0, errors, counts, draws };
 }

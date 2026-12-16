@@ -1,6 +1,6 @@
 import { h, clear, api, toast, cardEl, cardDetail, confirmBox, busy, ROLE_LABEL, on, refreshMe, store } from '../core.js';
 import { renderSpares } from './spares.js';
-import { CARDS, CARD_BY_ID, RARITIES, RARITY_LABEL } from '/shared/cards.js';
+import { CARDS, CARD_BY_ID, RARITIES, RARITY_LABEL, isDrawCard } from '/shared/cards.js';
 import { GAME_CONFIG } from '/shared/config.js';
 import { validateDeck } from '/shared/deck.js';
 
@@ -80,7 +80,7 @@ export async function renderCollection(root) {
             busy(e.target, async () => { await api(`/decks/${d.id}`, { method: 'DELETE' }); decks = (await api('/decks')).decks; draw(); });
           } }, 'Borrar') : null)));
     }
-    body.append(h('p.muted', `Un mazo necesita exactamente ${GAME_CONFIG.deck.size} cartas, con un máximo de ${GAME_CONFIG.deck.maxCopies} copias por carta (${GAME_CONFIG.deck.maxCopiesLegendary} si es legendaria).`),
+    body.append(h('p.muted', `Un mazo necesita exactamente ${GAME_CONFIG.deck.size} cartas: ${GAME_CONFIG.deck.drawCards} de ellas tienen que ser cartas de robo (📜 set «Mapas y Botines»), ni más ni menos. Máximo ${GAME_CONFIG.deck.maxCopies} copias por carta (${GAME_CONFIG.deck.maxCopiesLegendary} si es legendaria).`),
       h('button.btn.gold', { onclick: () => { editing = { id: null, name: 'Nuevo mazo', cards: [] }; draw(); } }, '+ Nuevo mazo'), list);
   }
 
@@ -95,9 +95,12 @@ export async function renderCollection(root) {
       clear(left);
       for (const c of filtered().filter(c => collection[c.id])) {
         const n = count(c.id), max = maxFor(c);
-        left.append(cardEl(c.id, { compact: true, tag: `${n}/${max}`, extraClass: n >= max ? 'maxed' : '', onClick: () => {
+        left.append(cardEl(c.id, { compact: true, tag: `${isDrawCard(c.id) ? '📜 ' : ''}${n}/${max}`, extraClass: n >= max ? 'maxed' : '', onClick: () => {
           if (n >= max) return toast(`No puedes añadir más copias de ${c.name}.`, 'error');
           if (editing.cards.length >= GAME_CONFIG.deck.size) return toast(`El mazo ya tiene ${GAME_CONFIG.deck.size} cartas.`, 'error');
+          const dr = editing.cards.filter(isDrawCard).length, need = GAME_CONFIG.deck.drawCards;
+          if (isDrawCard(c.id) && dr >= need) return toast(`Ya llevas ${need} cartas de robo: es el máximo.`, 'error');
+          if (!isDrawCard(c.id) && editing.cards.length - dr >= GAME_CONFIG.deck.size - need) return toast(`Deja ${need} huecos para las cartas de robo (📜 Mapas y Botines).`, 'error');
           editing.cards.push(c.id); refresh();
         } }));
       }
@@ -105,12 +108,13 @@ export async function renderCollection(root) {
       const grouped = [...new Set(editing.cards)].map(id => CARD_BY_ID[id]).sort(SORTS.coste);
       if (!grouped.length) right.append(h('li.muted', 'Pulsa cartas de la izquierda para añadirlas.'));
       for (const c of grouped) right.append(h('li.deck-row.r-' + c.rarity,
-        h('span.cost', String(c.cost)), h('span.dname', c.name), c.bff ? h('span.tag', 'BFF') : null, h('span.x', `x${count(c.id)}`),
+        h('span.cost', String(c.cost)), h('span.dname', (isDrawCard(c.id) ? '📜 ' : '') + c.name), c.bff ? h('span.tag', 'BFF') : null, h('span.x', `x${count(c.id)}`),
         h('button.btn.small', { 'aria-label': `Quitar ${c.name}`, onclick: () => { editing.cards.splice(editing.cards.indexOf(c.id), 1); refresh(); } }, '−')));
       const v = validateDeck(editing.cards, collection);
       const avg = editing.cards.length ? (editing.cards.reduce((a, id) => a + CARD_BY_ID[id].cost, 0) / editing.cards.length).toFixed(1) : '0';
       const bffN = editing.cards.filter(id => CARD_BY_ID[id].bff).length;
       clear(status).append(h('b' + (v.ok ? '.ok' : '.warn'), `${editing.cards.length}/${GAME_CONFIG.deck.size} cartas`),
+        h('b' + (v.draws === GAME_CONFIG.deck.drawCards ? '.ok' : '.warn'), ` · 📜 ${v.draws}/${GAME_CONFIG.deck.drawCards} de robo`),
         h('span.muted.small', ` · coste medio ${avg} · ${bffN} con BFF`),
         v.ok ? h('div.ok.small', '✔ Mazo válido') : h('div.warn.small', v.errors.join(' ')));
     };

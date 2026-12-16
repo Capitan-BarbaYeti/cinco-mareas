@@ -88,7 +88,7 @@ test('Veneno, Pinchos, Escolta, Compinches, Venganza, Verdugo, Sed de sangre y B
 });
 
 test('los mazos con cartas nuevas siguen las reglas (máximo 1 legendaria)', () => {
-  const deck = ['c_reina', 'c_reina', 'c_rata', 'c_rata', 'c_pescador', 'c_pescador', 'c_vigia', 'c_vigia', 'c_maton', 'c_maton', 'c_escudero', 'c_escudero', 'c_viuda', 'c_viuda', 'c_hachero'];
+  const deck = ['c_reina', 'c_reina', 'c_rata', 'c_rata', 'c_pescador', 'c_pescador', 'c_vigia', 'c_vigia', 'c_maton', 'c_maton', 'c_escudero', 'c_escudero', 'c_viuda', 'c_viuda', 'c_hachero', 'c_recadero', 'c_recadero', 'c_cotorra', 'c_cotorra', 'c_tahur'];
   const r = validateDeck(deck, null);
   assert.equal(r.ok, false);
   assert.deepEqual(r.errors, ['La Reina Calavera: máximo 1 copia(s) por mazo.']);

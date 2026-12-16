@@ -11,6 +11,7 @@ import { Lobby } from './game/lobby.js';
 import { GAME_CONFIG } from '../shared/config.js';
 import { currentSeason, settleEndedSeasons } from './services/seasons.js';
 import { loadSettings } from './settings.js';
+import { runDataMigrations } from './services/migrations.js';
 import { installDevLog } from './devlog.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +21,7 @@ export async function startServer({ port = Number(process.env.PORT || 3000), dat
   const db = createDb(databaseUrl);
   await db.migrate();
   await loadSettings(db);
+  await runDataMigrations(db);
   await currentSeason(db);
   await settleEndedSeasons(db).catch(e => console.error('[temporada]', e));
   // Las partidas en curso viven en memoria: si el servidor se reinició, se cierran sin recompensa.
